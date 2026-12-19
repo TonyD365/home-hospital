@@ -433,7 +433,8 @@ export function buildWorld(scene, def, opts = {}) {
       for (const h of holes) { g.beginPath(); if (h.r) g.ellipse((h.x - x0) / W * 512, (h.z - z0) / H * 512, h.r / W * 512, h.r / H * 512, 0, 0, 7); else g.rect((h.x0 - x0) / W * 512, (h.z0 - z0) / H * 512, (h.x1 - h.x0) / W * 512, (h.z1 - h.z0) / H * 512); g.fill(); }
       return new THREE.CanvasTexture(c);
     };
-    const skinGeo = new THREE.PlaneGeometry(34, 46, 136, 184);
+    const LOW = matchMedia('(pointer: coarse)').matches;
+    const skinGeo = LOW ? new THREE.PlaneGeometry(34, 46, 68, 92) : new THREE.PlaneGeometry(34, 46, 136, 184);
     skinGeo.rotateX(-Math.PI / 2); skinGeo.translate(0, 0, 1);  // x -17..17, z -22..24
     { const P = skinGeo.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, belly(P.getX(i), P.getZ(i))); skinGeo.computeVertexNormals(); }
     const skinMat = new THREE.MeshPhysicalMaterial({ map: tex('skin').map, normalMap: tex('skin').normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffd8c4), sheenRoughness: 0.6,
@@ -460,7 +461,7 @@ export function buildWorld(scene, def, opts = {}) {
     }
     skin.position.y = 9.3;
     // drape: lies on the body, rises over the edge of the window, folds, then falls off the sides of the table
-    const drapeGeo = new THREE.PlaneGeometry(100, 120, 200, 240);
+    const drapeGeo = LOW ? new THREE.PlaneGeometry(100, 120, 90, 108) : new THREE.PlaneGeometry(100, 120, 200, 240);
     drapeGeo.rotateX(-Math.PI / 2);
     { const P = drapeGeo.attributes.position, n = (x, z) => Math.sin(x * 0.35 + Math.sin(z * 0.21) * 2) * Math.cos(z * 0.27 + x * 0.05);
       for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i);
@@ -495,7 +496,9 @@ export function buildWorld(scene, def, opts = {}) {
       const ring = mk(new THREE.TorusGeometry(0.82, 0.12, 8, 32), new THREE.MeshStandardMaterial({ color: { 1: 0x3a7bd5, 2: 0xd9a21b, 3: 0x3aa36a, cam: 0xdfe3e6 }[id], roughness: 0.4 }));
       const label = labelSprite(id === 'cam' ? '◉' : id, '#1f2a2b', 'rgba(238,240,236,.92)'); label.scale.set(1.5, 0.75, 1);
       root.add(label);
-      const boom = V(port.x * 1.25, 34, port.z * 0.5 + 10);
+      // the arm rises from the cannula, outward from the window centre, toward the patient cart beside the table
+      const outw = V(port.x - wx, 0, port.z - wz); if (outw.lengthSq() < 0.01) outw.set(0, 0, 1); outw.normalize();
+      const boom = port.clone().addScaledVector(outw, 13); boom.y = 25;
       cart[id] = { port, cannula, carriage, link, label, boom, j0, j1, ring, mount };
     }
   }

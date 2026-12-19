@@ -10,7 +10,8 @@ lockGestures();
 
 const canvas = $('bc');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const LOW = matchMedia('(pointer: coarse)').matches;
+renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
@@ -18,8 +19,8 @@ scene.background = new THREE.Color(0x0a1418);
 scene.add(new THREE.HemisphereLight(0xeaf2ff, 0x1a1410, 0.18));
 // two operating lights, angled from the head and from the side, with soft overlapping pools
 const orLamp = (x, y, z, k) => { const l = new THREE.SpotLight(0xfff6ea, k, 140, 0.42, 0.75, 1.2); l.position.set(x, y, z); l.target.position.set(0, 9, 0);
-  l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.0004; l.shadow.radius = 6; l.shadow.camera.near = 20; l.shadow.camera.far = 120; scene.add(l, l.target); return l; };
-const sun = orLamp(-22, 62, -26, 700); orLamp(30, 58, 18, 380);
+  l.castShadow = true; l.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); l.shadow.bias = -0.0004; l.shadow.radius = 6; l.shadow.camera.near = 20; l.shadow.camera.far = 120; scene.add(l, l.target); return l; };
+const sun = orLamp(-22, 62, -26, 700); const fill = orLamp(30, 58, 18, 380); if (LOW) { fill.castShadow = false; }
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMappingExposure = 0.9;
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -45,7 +46,7 @@ function onNet(m) {
 function setProc(id) {
   procId = id; def = PROC[id];
   if (world) world.dispose();
-  world = buildWorld(scene, def, { bedside: true });
+  world = buildWorld(scene, def, { bedside: true }); window.__bs = { scene, world, camera, pip, THREE };
   const [wx, wz] = def.window;
   camera.position.set(wx, 50, wz + 13); camera.lookAt(wx, 9, wz - 1);
   sun.target.position.set(wx, 9, wz);
