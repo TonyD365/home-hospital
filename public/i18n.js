@@ -86,7 +86,7 @@ const ZH = {
   '(auto nurse)': '（自动护士）',
   '(nurse on the iPad)': '（iPad 护士）',
   'Click the view to take control (Esc releases the mouse)': '点击画面开始控制（Esc 松开鼠标）',
-  'Mac trackpad: left half of the pad = left hand, right half = Arm 2 (both at once)': 'Mac 触控板：触控板左半边控制左手，右半边控制 2 号臂（可以同时）',
+  'Mac trackpad: bottom-left Arm 1, bottom-right Arm 2, top-middle Arm 3, top corners Q / E pedals (all at once)': 'Mac 触控板：左下 1 号臂，右下 2 号臂，上中 3 号臂，左上右上是 Q / E 踏板（可以同时）',
   'TRACKPAD HELPER ✓': '触控板助手已连接 ✓', 'TRACKPAD HELPER NOT RUNNING': '触控板助手没运行',
   'IN REACH — CLICK TO GRAB': '可以抓了，点一下夹住', 'HOLDING': '正在夹住', 'GRIP LOCK': '夹紧',
   'Lift the appendix tip first to expose the mesoappendix': '先把阑尾尖提起来，露出系膜',
