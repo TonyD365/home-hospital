@@ -408,7 +408,7 @@ function press(h) {
     S.mark = flat(p); markDot.position.set(p.x, 0.02, p.z); markDot.visible = true;
     const d = p.distanceTo(MCB);
     if (d > 2.5) { toast('Too far from the line between the spine and the umbilicus. Feel for the landmarks again.', 'warn'); S.mark = null; markDot.visible = false; return; }
-    if (d > 1.1) flag(`Mark ${d.toFixed(1)} cm from McBurney's point`, 'warn');
+    if (d > 1.1) flag(`Mark is ${d.toFixed(1)} cm from McBurney's point`, 'warn');
     sfx.ok(); next(); return;
   }
   // bleeders: grasp with the left forceps, then coag with the diathermy, or coag directly
