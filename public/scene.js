@@ -430,7 +430,7 @@ export function buildWorld(scene, def, opts = {}) {
     const holeMask = (W, H, x0, z0, holes) => {
       const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
       g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#000';
-      for (const h of holes) { g.beginPath(); if (h.r) g.arc((h.x - x0) / W * 512, (h.z - z0) / H * 512, h.r / W * 512, 0, 7); else g.rect((h.x0 - x0) / W * 512, (h.z0 - z0) / H * 512, (h.x1 - h.x0) / W * 512, (h.z1 - h.z0) / H * 512); g.fill(); }
+      for (const h of holes) { g.beginPath(); if (h.r) g.ellipse((h.x - x0) / W * 512, (h.z - z0) / H * 512, h.r / W * 512, h.r / H * 512, 0, 0, 7); else g.rect((h.x0 - x0) / W * 512, (h.z0 - z0) / H * 512, (h.x1 - h.x0) / W * 512, (h.z1 - h.z0) / H * 512); g.fill(); }
       return new THREE.CanvasTexture(c);
     };
     const skinGeo = new THREE.PlaneGeometry(34, 46, 136, 184);
@@ -441,7 +441,8 @@ export function buildWorld(scene, def, opts = {}) {
     const skin = mk(skinGeo, skinMat);
     bs.skinMat = skinMat;
     // closed belly (before insufflation the internal view is hidden)
-    bs.cover = mk(new THREE.CircleGeometry(wr + 0.4, 64), skinMat);
+    bs.coverMat = skinMat.clone(); bs.coverMat.alphaMap = null; bs.coverMat.alphaTest = 0;
+    bs.cover = mk(new THREE.CircleGeometry(wr + 0.4, 64), bs.coverMat);
     bs.cover.rotation.x = -Math.PI / 2; bs.cover.position.set(wx, 9.32, wz);
     bs.marks = {};
     for (const id of ['1', '2', '3', 'cam']) {
@@ -465,7 +466,7 @@ export function buildWorld(scene, def, opts = {}) {
       for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i);
         const dEdge = Math.max(Math.abs(x) - 14, z - 19, -21 - z);           // distance outside the window
         let y = belly(x, z) - 0.15 + 0.45 * Math.exp(-Math.max(0, dEdge) / 1.6) * (dEdge > -0.2 ? 1 : 0);   // rolled edge
-        y += 0.35 * n(x, z) * Math.min(1, Math.max(0, dEdge) / 6);           // soft folds
+        y += 0.35 + 0.3 * (0.5 + 0.5 * n(x, z)) * Math.min(1, Math.max(0, dEdge) / 6);           // soft folds
         const side = Math.abs(x) - 22; if (side > 0) y -= side * side * 0.18 + side * 0.9;  // falls off the table
         P.setY(i, y); }
       drapeGeo.computeVertexNormals(); }
@@ -499,7 +500,7 @@ export function buildWorld(scene, def, opts = {}) {
   }
   const updateCart = s => {
     const su = s.setup || { ports: { 1: 1, 2: 1, 3: 1, cam: 1 }, insuff: 1, docked: 1, prep: 1 };
-    bs.skinMat.color.set(su.prep ? 0xb07446 : 0xffffff);
+    bs.skinMat.color.set(su.prep ? 0xb07446 : 0xffffff); bs.coverMat.color.copy(bs.skinMat.color);
     bs.cover.visible = su.insuff < 1;
     const blink = 0.5 + 0.5 * Math.sin(performance.now() / 180);
     for (const id in cart) {
