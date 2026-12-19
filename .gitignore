@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+data/
+dist/
+build/pyi/
+build/Home Hospital.app/
+trackpad/robosurgeon-trackpad
+.DS_Store
+.claude/
+build/icon.iconset/
+build/icon.svg.png
