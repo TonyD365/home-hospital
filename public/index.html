@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hospital">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Home Hospital</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="hosp.css">
+</head>
+<body class="hosp">
+<div class="hub allow-scroll">
+  <div class="hubhead"><h1>Home Hospital</h1><p class="muted" id="hint"></p></div>
+  <div class="hubgrid">
+    <a href="/doctor"><div class="ic" data-ic="workstation"></div><h2>Doctor workstation</h2><p>Computer. Register patients, write notes, order X-rays, blood tests and surgery, read the results.</p></a>
+    <a href="/console"><div class="ic" data-ic="console"></div><h2>Surgeon console</h2><p>Computer. Operate the surgical robot.</p></a>
+    <a href="/device?mode=xray"><div class="ic" data-ic="xray"></div><h2>X-ray machine</h2><p>iPad. Lay it over the body part and take the image.</p></a>
+    <a href="/device?mode=blood"><div class="ic" data-ic="blood"></div><h2>Blood draw</h2><p>iPad. Draw blood and send it to the lab.</p></a>
+    <a href="/device?mode=us"><div class="ic" data-ic="us"></div><h2>Ultrasound</h2><p>iPad. Gel on, slide the probe, freeze and save pictures.</p></a>
+    <a href="/device?mode=ct"><div class="ic" data-ic="ct"></div><h2>CT scanner</h2><p>iPad. Scan slices through the body.</p></a>
+    <a href="/bedside"><div class="ic" data-ic="bed"></div><h2>Surgery bedside</h2><p>iPad on the patient. Scrub nurse at the robot.</p></a>
+  </div>
+  <p class="muted" id="ipad"></p>
+</div>
+<script>
+const touch = matchMedia('(pointer: coarse)').matches;
+document.getElementById('hint').textContent = touch ? 'iPad: pick a device. Tip: Share → Add to Home Screen for a locked full screen.' : 'Computer: open the doctor workstation or the surgeon console.';
+fetch('/info').then(r => r.json()).then(i => { if (i.ips.length) document.getElementById('ipad').innerHTML = 'iPad address (same Wi-Fi): ' + i.ips.map(ip => `<code>http://${ip}:${i.port}/</code>`).join(' '); });
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+</script>
+<script type="module">import { icon } from './icons.js'; document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = icon(e.dataset.ic, 30));</script>
+<script type="module" src="i18n.js?v=3"></script>
+</body>
+</html>

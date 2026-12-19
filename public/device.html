@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hospital">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Home Hospital — Exam Device</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="hosp.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body class="device">
+<div class="dv">
+  <div class="dvbar"><button id="back">‹ Back</button><span class="t" id="title">EXAM DEVICE</span><span class="sp"></span><span id="sub" class="muted"></span><span id="netV" class="netdot"></span></div>
+  <div class="dvmain" id="main"></div>
+</div>
+<div id="fsReturn"><h2>Left full screen</h2><p class="muted">Tap to go back. For no interruptions, use Share → Add to Home Screen.</p><button id="fsBack">Return to full screen</button></div>
+<script type="module" src="device.js"></script>
+<script type="module" src="i18n.js?v=3"></script>
+</body>
+</html>
