@@ -40,17 +40,17 @@
     <button class="tile" data-go="/device" data-title="Exam Devices">
       <span class="tile-ic" data-ic="ecg" data-sz="28"></span>
       <span class="tile-t">Exam devices</span>
-      <span class="tile-d">X-ray, ultrasound, CT, MRI, ECG, monitor and defibrillator, ventilator, infusion pump, endoscopes and more — the same devices the iPad runs.</span>
+      <span class="tile-d">X-ray, ultrasound, CT, MRI, ECG, monitor and defibrillator, ventilator, infusion pump, endoscopes and more — the same devices the tablet runs.</span>
       <span class="tile-go" data-ic="arrow"></span>
     </button>
   </section>
 
   <div class="split">
     <section class="panel">
-      <h2>Connect an iPad</h2>
+      <h2>Connect a tablet</h2>
       <p class="muted">Same Wi-Fi network. Open Safari and type:</p>
       <div id="addr" class="addr">…</div>
-      <p class="muted small">Then choose a device: bedside (lay the iPad on the patient), X-ray, blood draw, ultrasound or CT. Share → Add to Home Screen keeps it full screen.</p>
+      <p class="muted small">Then choose a device: bedside (lay the tablet on the patient), X-ray, blood draw, ultrasound or CT. Share → Add to Home Screen keeps it full screen.</p>
       <h3>Connected now</h3>
       <ul class="peers" id="peers"></ul>
     </section>
@@ -71,7 +71,7 @@ $('today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'lo
 const open = (p, t) => window.pywebview && window.pywebview.api ? window.pywebview.api.open(p, t) : (location.href = p);
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => open(b.dataset.go, b.dataset.title));
 fetch('/info').then(r => r.json()).then(i => { $('addr').innerHTML = (i.ips.length ? i.ips : ['this-computer']).map(ip => `<code>http://${ip}:${i.port}</code>`).join(''); });
-const ROLE = { console: 'Surgeon console', bedside: 'iPad — bedside', doctor: 'Doctor workstation', device: 'iPad — exam device', trackpad: 'Trackpad helper' };
+const ROLE = { console: 'Surgeon console', bedside: 'Tablet — bedside', doctor: 'Doctor workstation', device: 'Tablet — exam device', trackpad: 'Trackpad helper' };
 connectHosp('app', H => {
   const ps = H.patients.filter(p => p.status !== 'discharged').slice(0, 8);
   $('ward').innerHTML = ps.length ? `<tr><th>Patient</th><th>Status</th><th>Diagnosis</th><th>Admitted</th></tr>` + ps.map(p => `<tr><td><b>${esc(p.name)}</b> <span class="muted">${esc(p.age)}${esc(p.sex)} · ${p.id}</span></td><td><span class="st st-${p.status.replace(' ', '-')}">${esc(p.status)}</span></td><td>${esc(p.diagnosis || '—')}</td><td class="muted">${fmtTime(p.created)}</td></tr>`).join('') : '<tr><td class="muted">No patients admitted. Open the doctor workstation to admit one.</td></tr>';

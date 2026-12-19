@@ -1,7 +1,7 @@
 """MedSim Lab / RoboSurgeon LAN server (Python, standard library only).
 
 Serves the web pages in ./public and relays WebSocket messages between the
-surgeon console, the bedside iPad, the doctor workstation, the exam devices
+surgeon console, the bedside Tablet, the doctor workstation, the exam devices
 and the Mac trackpad helper. Hospital records are kept in a JSON file.
 """
 import asyncio, base64, hashlib, json, mimetypes, os, re, socket, struct, threading, time
@@ -288,6 +288,6 @@ if __name__ == '__main__':
     srv = HospitalServer(port)
     print('\n  RoboSurgeon running (Python)\n')
     print(f'  This computer: http://localhost:{port}/   (doctor workstation / surgeon console)')
-    for ip in lan_ips(): print(f'  iPad (same Wi-Fi): http://{ip}:{port}/   (exam devices / surgery bedside)')
+    for ip in lan_ips(): print(f'  Tablet (same Wi-Fi): http://{ip}:{port}/   (exam devices / surgery bedside)')
     print('')
     srv.run()

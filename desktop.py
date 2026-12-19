@@ -1,7 +1,7 @@
 """MedSim Lab desktop app (macOS / Windows / Linux).
 
 Runs the hospital server in the background and shows the doctor workstation and
-the surgeon console in native windows. iPads on the same Wi-Fi connect to the
+the surgeon console in native windows. 平板s on the same Wi-Fi connect to the
 address shown in the app.
 """
 import atexit, os, platform, shutil, signal, socket, subprocess, sys, threading

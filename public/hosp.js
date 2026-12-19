@@ -40,7 +40,7 @@ export const LAB_TESTS = [
   { k: 'TROP', name: 'Troponin (heart)',  unit: 'ng/L',   lo: 0,   hi: 14,   dp: 0, tube: 'gold' },
 ];
 
-// Bedside devices: ordered by the doctor, run on an iPad or the computer.
+// Bedside devices: ordered by the doctor, run on a tablet or the computer.
 export const DEVICES = {
   ecg:   { label: '12-lead ECG', icon: 'ecg', group: 'Cardiology' },
   mon:   { label: 'Monitor / defibrillator', icon: 'zap', group: 'Cardiology' },

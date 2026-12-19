@@ -1,4 +1,4 @@
-// iPad exam devices: X-ray machine and blood draw.
+// Tablet exam devices: X-ray machine and blood draw.
 import { XRAY_PARTS, US_PARTS, CT_PARTS, CASES, DEVICES, INFUSIONS, makeLabs, randomCase, connectHosp, esc } from './hosp.js';
 import { runDevice } from './devices2.js';
 import { icon } from './icons.js';
@@ -41,7 +41,7 @@ const DEV_BLURB = {
 };
 const isDev = m => m in DEVICES || m === 'mri';
 const MODE_INFO = {
-  xray: ['xray', 'X-ray machine', 'Lay the iPad over the body part and take the picture.'],
+  xray: ['xray', 'X-ray machine', 'Lay the tablet over the body part and take the picture.'],
   us: ['us', 'Ultrasound', 'Gel on, slide the probe, freeze and save the pictures.'],
   ct: ['ct', 'CT scanner', 'The patient lies still while the scanner takes slices.'],
   mri: ['mri', 'MRI scanner', DEV_BLURB.mri_head],
@@ -137,7 +137,7 @@ function runXray({ p, o }) {
     </div></div>`;
   const upd = () => {
     $('kvv').textContent = kv; $('masv').textContent = MAS[mi];
-    $('xh').innerHTML = state === 'pos' ? `POSITIONING · ${P.label}<br>Lay the iPad over the ${o.part === 'chest' ? 'chest' : o.part === 'abdomen' ? 'belly' : o.part}. Centre the cross.` : `IMAGE · ${shot.quality.toUpperCase()}`;
+    $('xh').innerHTML = state === 'pos' ? `POSITIONING · ${P.label}<br>Lay the tablet over the ${o.part === 'chest' ? 'chest' : o.part === 'abdomen' ? 'belly' : o.part}. Centre the cross.` : `IMAGE · ${shot.quality.toUpperCase()}`;
   };
   const drawPrev = () => { if (state === 'pos') xr.preview($('xc')); };
   const show = () => {
@@ -209,7 +209,7 @@ function runUS({ p, o }) {
   fit(); addEventListener('resize', fit);
   const upd = () => {
     $('dv').textContent = Math.round(us.depth / 10); $('gv').textContent = Math.round(us.gain * 100) + '%';
-    $('ustep').textContent = us.gel < 1 ? `1. Put gel on: rub your finger on the picture (${Math.round(us.gel * 100)}%)` : frozen ? '3. Frozen. Save the picture, or tap FREEZE again to keep scanning.' : `2. Lay the iPad on the ${P.where}. Drag left/right to slide the probe and find the organ. Press down (hold) to compress.`;
+    $('ustep').textContent = us.gel < 1 ? `1. Put gel on: rub your finger on the picture (${Math.round(us.gel * 100)}%)` : frozen ? '3. Frozen. Save the picture, or tap FREEZE again to keep scanning.' : `2. Lay the tablet on the ${P.where}. Drag left/right to slide the probe and find the organ. Press down (hold) to compress.`;
     $('uh').innerHTML = us.gel >= 1 && !frozen && us.onTarget() ? '● ON TARGET' : '';
     $('frz').querySelector('span').textContent = frozen ? 'UNFREEZE' : 'FREEZE';
     $('usave').disabled = !frozen || saved.length >= 4; $('usave').textContent = `Save picture (${saved.length}/4)`;
@@ -257,7 +257,7 @@ function runCT({ p, o }) {
         <div id="laser" style="position:absolute;left:0;right:0;top:50%;height:2px;background:#f33;box-shadow:0 0 8px #f33"></div></div>
       <div class="xrhud" id="ch"></div></div>
     <div class="xrpanel">
-      <div class="tech" id="cstep">1. Patient lies flat, arms up, iPad on the ${o.part === 'head' ? 'head' : o.part === 'chest' ? 'chest' : 'belly'}. Line up the red laser with the middle of the iPad.</div>
+      <div class="tech" id="cstep">1. Patient lies flat, arms up, tablet on the ${o.part === 'head' ? 'head' : o.part === 'chest' ? 'chest' : 'belly'}. Line up the red laser with the middle of the tablet.</div>
       <label style="display:flex;gap:8px;align-items:center;color:#cfe"><input type="checkbox" id="contrast" ${o.part === 'head' ? '' : 'checked'}> With contrast (IV dye)</label>
       <div class="warnx">Patient: hold your breath and keep very still during the scan.</div>
       <button class="expose" id="cgo"><div class="fill"></div><span>HOLD TO START SCAN</span></button>

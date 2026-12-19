@@ -187,7 +187,7 @@ function renderSetup() {
   const el = $('setupBox'); if (!el) return;
   const cl = G.phase === 'closing', list = cl ? CLOSE : SETUP, at = cl ? G.cl.i : G.su.i;
   el.classList.toggle('show', G.started && !G.over && (G.phase === 'setup' || cl));
-  el.innerHTML = `<h3>${cl ? 'Closing' : 'Bedside setup'} ${peers.bedside ? '(nurse on the iPad)' : '(auto nurse)'}</h3><ol>${list.map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'cur' : ''}">${t}</li>`).join('')}</ol>`;
+  el.innerHTML = `<h3>${cl ? 'Closing' : 'Bedside setup'} ${peers.bedside ? '(nurse on the tablet)' : '(auto nurse)'}</h3><ol>${list.map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'cur' : ''}">${t}</li>`).join('')}</ol>`;
 }
 function nurseInstall(id, type) {
   const a = arms[id]; if (!a || a.present || !INSTR[type]) return;
@@ -699,7 +699,7 @@ function closePicker() { picker = false; $('picker').classList.remove('show'); }
 function step(dt) {
   G.time += dt;
   for (const k of ['1', '2', '3']) if (arms[k].strain) arms[k].strain = Math.max(0, arms[k].strain - dt * 0.6);
-  // auto nurse when no iPad is connected
+  // auto nurse when no tablet is connected
   for (let i = G.auto.length - 1; i >= 0; i--) if (G.time >= G.auto[i].at) { const f = G.auto[i].f; G.auto.splice(i, 1); f(); }
   if (!peers.bedside) {
     if (G.fogOn && G.fog > 0.7 && !G.autoScope) { G.autoScope = 1; G.auto.push({ at: G.time + 3, f: () => (G.camOut = true) }, { at: G.time + 6, f: () => { scopeIn(true); G.autoScope = 0; } }); }
@@ -944,7 +944,7 @@ function menu() {
   $('procs').querySelectorAll('.proc').forEach(b => b.onclick = () => start(b.dataset.id));
   fetch('/info').then(r => r.json()).then(i => {
     $('ipadUrl').innerHTML = i.ips.length ? i.ips.map(ip => `<code>http://${ip}:${i.port}/bedside</code>`).join(' ') : '<code>(no Wi-Fi address found)</code>';
-  }).catch(() => { $('ipadUrl').textContent = 'Start the server (node server.js) to connect an iPad.'; });
+  }).catch(() => { $('ipadUrl').textContent = 'Start the server (node server.js) to connect a tablet.'; });
 }
 function renderBookings() {
   const el = $('bookings'); if (!el || !HOSP) return;

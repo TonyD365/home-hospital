@@ -1,5 +1,5 @@
 // Bedside devices: ECG, monitor/defibrillator, stethoscope, glucometer, ventilator, infusion pump,
-// endoscopy, fundoscopy/otoscopy and MRI. Each runs inside the exam-device page (iPad or computer).
+// endoscopy, fundoscopy/otoscopy and MRI. Each runs inside the exam-device page (tablet or computer).
 import { CASES, DEVICES, INFUSIONS, LAB_TESTS, physio, makeLabs, esc } from './hosp.js';
 import { Heart, LEADS, RHYTHMS, SHOCKABLE, renderECG, Sweep } from './ecg.js';
 import { CTVolume } from './imaging.js';

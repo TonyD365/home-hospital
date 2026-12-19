@@ -1,4 +1,4 @@
-// Bedside nurse (iPad lying on the patient): overhead view of the patient + robot arms, nurse actions.
+// Bedside nurse (tablet lying on the patient): overhead view of the patient + robot arms, nurse actions.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld, INSTR, INSTR_KEYS, VA } from './scene.js';

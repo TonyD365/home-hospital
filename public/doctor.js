@@ -168,10 +168,10 @@ function render(tick) {
   };
   const pri = () => ($('oPri') ? $('oPri').value : 'Routine'), ind = () => ($('oInd') ? $('oInd').value.trim() : '');
   const order = (o, status, msg) => { op({ op: 'order', pid: p.id, priority: pri(), indication: ind(), ...o }); if (status) upd({ status }); toast(msg); };
-  document.querySelectorAll('[data-ox]').forEach(b => b.onclick = () => order({ type: 'xray', part: b.dataset.ox, label: XRAY_PARTS[b.dataset.ox].label }, 'in exam', 'X-ray ordered — the iPad X-ray machine has it'));
-  document.querySelectorAll('[data-ob]').forEach(b => b.onclick = () => order({ type: 'blood', part: b.dataset.ob, label: b.dataset.ob === 'cbc' ? 'Blood count (CBC)' : 'Blood test: full panel' }, '', 'Blood test ordered — draw it with the iPad'));
-  document.querySelectorAll('[data-ou]').forEach(b => b.onclick = () => order({ type: 'us', part: b.dataset.ou, label: US_PARTS[b.dataset.ou].label }, 'in exam', 'Ultrasound ordered — open the iPad ultrasound'));
-  document.querySelectorAll('[data-oc]').forEach(b => b.onclick = () => order({ type: 'ct', part: b.dataset.oc, label: CT_PARTS[b.dataset.oc].label }, 'in exam', 'CT ordered — open the iPad CT scanner'));
+  document.querySelectorAll('[data-ox]').forEach(b => b.onclick = () => order({ type: 'xray', part: b.dataset.ox, label: XRAY_PARTS[b.dataset.ox].label }, 'in exam', 'X-ray ordered — the tablet X-ray machine has it'));
+  document.querySelectorAll('[data-ob]').forEach(b => b.onclick = () => order({ type: 'blood', part: b.dataset.ob, label: b.dataset.ob === 'cbc' ? 'Blood count (CBC)' : 'Blood test: full panel' }, '', 'Blood test ordered — draw it with the tablet'));
+  document.querySelectorAll('[data-ou]').forEach(b => b.onclick = () => order({ type: 'us', part: b.dataset.ou, label: US_PARTS[b.dataset.ou].label }, 'in exam', 'Ultrasound ordered — open the tablet ultrasound'));
+  document.querySelectorAll('[data-oc]').forEach(b => b.onclick = () => order({ type: 'ct', part: b.dataset.oc, label: CT_PARTS[b.dataset.oc].label }, 'in exam', 'CT ordered — open the tablet CT scanner'));
   document.querySelectorAll('[data-od]').forEach(b => b.onclick = () => order({ type: 'dev', part: b.dataset.od, label: DEVICES[b.dataset.od].label }, 'in exam', `${DEVICES[b.dataset.od].label} ordered — open it on the exam device`));
   document.querySelectorAll('[data-oi]').forEach(b => b.onclick = () => order({ type: 'dev', part: 'pump', drug: b.dataset.oi, label: 'IV: ' + INFUSIONS[b.dataset.oi].label }, '', 'Infusion ordered — run it on the pump'));
   document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => order({ type: 'surgery', part: b.dataset.os, label: SURGERIES[b.dataset.os] }, 'waiting surgery', 'Surgery booked — it shows on the surgeon console'));
