@@ -42,7 +42,7 @@ const DEV_BLURB = {
 const isDev = m => m in DEVICES || m === 'mri';
 function renderModes() {
   $('title').textContent = 'EXAM DEVICE'; $('sub').textContent = '';
-  $('main').innerHTML = `<div class="modes">
+  $('main').innerHTML = `<div class="modes allow-scroll">
     <button data-m="xray">${icon('xray', 34)}<b>X-ray machine</b><small>Lay the iPad over the body part and take the picture.</small></button>
     <button data-m="blood">${icon('blood', 34)}<b>Blood draw</b><small>Tourniquet, find the vein, fill the tubes, send to the lab.</small></button>
     <button data-m="us">${icon('us', 34)}<b>Ultrasound (B-scan)</b><small>Put on gel, slide the probe over the belly to find the problem, freeze and save pictures.</small></button>

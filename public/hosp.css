@@ -323,3 +323,4 @@ body.flash::after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;
 .pkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}.pkeys button{padding:12px;border-radius:6px;border:1px solid #c8ccd0;background:#fff;font:600 18px -apple-system;color:#222}
 .bag{width:120px;height:220px;border:2px solid #b8c4cc;border-radius:14px 14px 30px 30px;position:relative;background:rgba(255,255,255,.06);overflow:hidden;display:flex;align-items:flex-start;justify-content:center;padding-top:10px;box-sizing:border-box}
 .bag span{position:relative;z-index:1;font-size:10px;color:#cfd4d8;text-align:center;padding:0 6px}.bag .fluid{position:absolute;bottom:0;left:0;right:0;background:rgba(180,220,255,.35);transition:height .3s}
+.modes.allow-scroll{max-height:100%;overflow-y:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch}.dvmain:has(.modes){overflow:hidden}
