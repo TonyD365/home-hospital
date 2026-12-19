@@ -478,6 +478,9 @@ function onTrackpad(list) {
     const old = tpF.get(id);
     f.base = old ? Math.min(old.base, f.size) : f.size;
     f.down = old ? old.down : false;
+    // recent size history: the finger that is pushing is the one whose contact is growing right now
+    const tn = performance.now();
+    f.hist = (old && old.hist || []).filter(h => tn - h.t < 300); f.hist.push({ t: tn, s: f.size });
     if (!f.down && !forceSeen && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
     else if (f.down && f.size < f.base * 1.3) f.down = false;
   }
@@ -502,9 +505,11 @@ let tpLastPress = 0;
 // When it crosses the click level, the fingers whose contact grew the most are the ones pressing.
 let forceSeen = false, force = 0, forceStep = 0;
 function pressingFingers() {
-  const L = [...tpF.values()].filter(f => 'LRM'.includes(f.hand) && !f.down).map(f => ({ f, k: f.size / Math.max(0.05, f.base) })).sort((a, b) => b.k - a.k);
+  const grow = f => f.size - Math.min(...(f.hist || [{ s: f.size }]).map(h => h.s));
+  const L = [...tpF.values()].filter(f => 'LRM'.includes(f.hand) && !f.down).map(f => ({ f, k: grow(f) })).sort((a, b) => b.k - a.k);
   if (!L.length) return [];
-  return L.filter((x, i) => i === 0 || x.k > 1.35).map(x => x.f);
+  // a resting finger barely changes; only fingers growing nearly as fast as the strongest count
+  return L.filter((x, i) => i === 0 || x.k > Math.max(0.15, L[0].k * 0.6)).map(x => x.f);
 }
 document.addEventListener('webkitmouseforcechanged', e => {
   if (ctrl !== 'trackpad' || !playing()) return;

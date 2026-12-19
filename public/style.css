@@ -293,3 +293,51 @@ body.bedside .overlay .brand{font-size:26px;font-weight:600;letter-spacing:-.01e
 body.bedside .overlay button{background:#e8ebe7;color:#1f2a2b;border:0;border-bottom:3px solid #a9aea8;border-radius:10px;font-weight:600}
 .opts label:has(select){max-width:none;flex:1 1 100%;align-items:center;white-space:nowrap}
 .opts label:has(select) select{white-space:normal;max-width:100%}
+
+/* ===== v3 in-surgery overlay: graphite glass panels, DIN numerals, no monospace ===== */
+:root{--g-glass:rgba(32,36,38,.78);--g-edge:rgba(255,255,255,.08);--g-ink:#eef0ec;--g-ink2:#a9b1ad;--num:"DIN Alternate","DIN Condensed","Bahnschrift",-apple-system,sans-serif}
+.arm,#side,#topC,.toast,#pickList button,#help .card{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.arm{background:var(--g-glass)!important;border:1px solid var(--g-edge)!important;border-radius:12px!important;color:var(--g-ink)}
+.arm.active{box-shadow:inset 0 -3px 0 #49b39f!important;border-color:rgba(73,179,159,.5)!important}
+.arm.e-cut{box-shadow:inset 0 -3px 0 #e2a11b,0 0 22px rgba(226,161,27,.35)!important}
+.arm.e-coag{box-shadow:inset 0 -3px 0 #4f8fe0,0 0 22px rgba(79,143,224,.35)!important}
+.armHead{color:var(--g-ink2);font-size:12px}
+.armNum{background:#e8ebe7!important;color:#1f2a2b!important;font-family:var(--num)}
+.armName{font-weight:600}
+.armStatus{color:#f0b54a}
+#topC{background:var(--g-glass);border:1px solid var(--g-edge);border-radius:10px;padding:6px 14px;font:13px -apple-system,"PingFang SC",sans-serif;color:var(--g-ink2)}
+#clock{font:600 18px var(--num);color:var(--g-ink)}
+.toast{background:var(--g-glass)!important;border:1px solid var(--g-edge)!important;border-radius:10px!important;color:var(--g-ink)!important;box-shadow:inset 3px 0 0 #8e9894}
+.toast.good{box-shadow:inset 3px 0 0 #49b39f}.toast.warn{box-shadow:inset 3px 0 0 #e2a11b}.toast.bad{box-shadow:inset 3px 0 0 #d4483b}
+#side{background:var(--g-glass)!important;border:1px solid var(--g-edge)!important;border-radius:14px!important;color:var(--g-ink)}
+#side h2{font-weight:600;letter-spacing:0}
+#steps li{border-radius:8px;color:#8e9894;border:1px solid transparent}
+#steps li::before{font-family:var(--num);border-color:#5b646b!important;background:transparent!important;color:#a9b1ad}
+#steps li.done{color:#8fcfc1}#steps li.done::before{content:"";background:#2f8a7b!important;border-color:#2f8a7b!important}
+#steps li.cur{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.12)!important;color:var(--g-ink)}
+#steps li.cur::before{border-color:#49b39f!important;color:#49b39f}
+#steps li p{color:#c3c9c5}
+#vitals{font:12px -apple-system,sans-serif;background:rgba(0,0,0,.35)!important;border-radius:10px;color:var(--g-ink2)}
+#vitals b{font:600 20px var(--num);color:#7fd8a6}#vitals .alarm b{color:#ff7b6e}
+#nurse{font:12px -apple-system,"PingFang SC",sans-serif;border-radius:8px}
+#nurse.ok{background:rgba(47,138,123,.25);color:#bfe7dd}#nurse.warn{background:rgba(226,161,27,.2);color:#f5d18d}
+#tpMap{font-family:-apple-system,"PingFang SC",sans-serif}
+#lockHint{background:var(--g-glass);border:1px solid var(--g-edge);color:var(--g-ink);border-radius:10px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#pickList button{background:#33393c!important;border:1px solid #3d4447!important;border-bottom:3px solid #1b1f20!important;color:var(--g-ink)!important;border-radius:8px!important}
+
+/* bedside nurse panel: sterile-drape green + device keys */
+#bsPanel{background:#1f3b36!important;border-left:1px solid #142825!important;color:#e6efe9}
+#bsPanel h3,#bsPanel h2{text-transform:none;letter-spacing:0;font-weight:600;color:#bfd8cf}
+#bsPanel button{background:#e8ebe7;color:#1f2a2b;border:0;border-bottom:3px solid #a9aea8;border-radius:8px;font-weight:600}
+#bsPanel button:active{transform:translateY(2px);border-bottom-width:1px}
+#bsPanel button:disabled{opacity:.45}
+.armrow{border-top-color:rgba(255,255,255,.08)!important}
+.armrow .n{background:#e8ebe7!important;color:#1f2a2b!important;font-family:var(--num)}
+.armrow .i small{color:#9fbdb3!important}
+#bsTop>*{background:rgba(31,59,54,.85)!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:10px!important;color:#e6efe9}
+#bsVitals{font:13px var(--num)!important}
+#pipLabel{font:12px -apple-system,sans-serif!important;color:#bfd8cf!important}
+#log{color:#b5cbc3}#log div{border-bottom-color:rgba(255,255,255,.06)!important}
+#reqs:empty::after{color:#8fb0a6}
+
+html[lang=zh] #reqs:empty::after,body.zh #reqs:empty::after{content:"医生暂时没有要求"}
