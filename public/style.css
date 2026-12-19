@@ -377,3 +377,12 @@ html[lang|=zh] #reqs:empty::after,body.zh #reqs:empty::after{content:"医生暂�
 #evBanner div{background:rgba(150,28,22,.92);color:#fff;border-radius:10px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:evb 1s ease-in-out infinite alternate}
 #evBanner b{display:block;font-size:16px}#evBanner span{display:block;font-size:13.5px;margin-top:3px;color:#ffe1dc}
 @keyframes evb{from{background:rgba(150,28,22,.92)}to{background:rgba(196,40,30,.96)}}
+#lookAim{display:none;position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;pointer-events:none;z-index:6}
+#lookAim svg{width:100%;height:100%;transform:rotate(-90deg)}
+#lookAim circle{fill:none;stroke-width:3}#lookAim .bg{stroke:rgba(255,255,255,.35)}
+#lookAim .fg{stroke:#5fd39a;stroke-dasharray:276.5;stroke-dashoffset:276.5;transition:stroke-dashoffset .15s}
+#lookAim.on .bg{stroke:rgba(95,211,154,.5)}
+#lookAim span{position:absolute;top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:#fff;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:4px}
+#lookTgt{display:none;position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:2px solid #f2c94c;border-radius:50%;pointer-events:none;z-index:6;animation:lkp 1.2s ease-in-out infinite}
+#lookTgt.edge{border:none;border-radius:0;width:0;height:0;margin:-14px 0 0 -14px;border-left:28px solid #f2c94c;border-top:14px solid transparent;border-bottom:14px solid transparent;transform:rotate(var(--rot));animation:none}
+@keyframes lkp{50%{transform:scale(1.25);opacity:.6}}

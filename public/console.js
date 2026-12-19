@@ -818,8 +818,10 @@ function step(dt) {
   // "look at" steps: the camera must hold the target in the middle of the view
   { const st = def.steps[G.step]; if (st && st.look && G.phase === 'surgery') {
       const fwd = V(0, 0, -1).applyQuaternion(camera.quaternion), to = VA(st.look).sub(camera.position);
-      if (fwd.angleTo(to) < 0.22 && to.length() < 9 && G.fog < 0.5) G.lookT = (G.lookT || 0) + dt; else G.lookT = Math.max(0, (G.lookT || 0) - dt * 0.5);
-    } }
+      if (fwd.angleTo(to) < 0.22 && to.length() < 11.5 && G.fog < 0.5) G.lookT = (G.lookT || 0) + dt; else G.lookT = Math.max(0, (G.lookT || 0) - dt * 0.5);
+ 
+      lookAim(st, fwd.angleTo(to), to.length());
+    } else lookAim(null); }
   checkSetupDone();
   if (G.phase === 'setup') return;
   proKnotTick();
@@ -1030,4 +1032,22 @@ for (const t of ['keydown', 'keyup', 'keypress']) addEventListener(t, e => {
   if (e.key === 'F5' || e.key === 'F12') return;
   e.preventDefault();
 }, true);
+// "look at" steps: a centre reticle fills while the target is held; beginner mode also marks the target or points to it
+const aimEl = document.createElement('div'); aimEl.id = 'lookAim'; aimEl.innerHTML = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg"/><circle cx="50" cy="50" r="44" class="fg"/></svg><span></span>';
+const tgtEl = document.createElement('div'); tgtEl.id = 'lookTgt';
+document.getElementById('viewer').append(aimEl, tgtEl);
+function lookAim(st, ang, dist) {
+  aimEl.style.display = tgtEl.style.display = st ? 'block' : 'none'; if (!st) return;
+  const k = Math.min(1, (G.lookT || 0) / 2), fg = aimEl.querySelector('.fg');
+  fg.style.strokeDashoffset = String(276.5 * (1 - k));
+  aimEl.querySelector('span').textContent = G.fog >= 0.5 ? 'Clean the scope first' : dist >= 11.5 ? 'Move closer' : ang >= 0.22 ? 'Centre the target' : 'Hold steady';
+  aimEl.classList.toggle('on', ang < 0.22 && dist < 11.5);
+  if (!G.beginner) { tgtEl.style.display = 'none'; return; }
+  const v = VA(st.look).project(camera), W = innerWidth, H = innerHeight;
+  const behind = v.z > 1; let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
+  if (behind) { x = W - x; y = H - y; }
+  const inside = !behind && x > 40 && x < W - 40 && y > 40 && y < H - 40;
+  if (!inside) { const cx = W / 2, cy = H / 2, a = Math.atan2(y - cy, x - cx), r = Math.min(W, H) * 0.42; x = cx + Math.cos(a) * r; y = cy + Math.sin(a) * r; tgtEl.style.setProperty('--rot', a + 'rad'); }
+  tgtEl.classList.toggle('edge', !inside); tgtEl.style.left = x + 'px'; tgtEl.style.top = y + 'px';
+}
 window.__con = { get arms() { return arms; }, get piv() { return piv; }, get bleeds() { return bleeds; }, get G() { return G; }, jawMid, injury, pivotNear, set grasp(v) { grasp = v; }, get grasp() { return grasp; } };

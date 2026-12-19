@@ -1179,6 +1179,10 @@ const ZH = {
   'Skin bite without everting the edge with forceps: inverted, poorly healing scar': '缝皮时没用镊子外翻切缘：切缘内翻，愈合差',
   'Bite taken without holding the edge: uneven bites tear out': '进针时没夹住切缘：针距不匀，容易撕脱',
   'Caecum returned while still bleeding': '还有出血就把盲肠放回去了',
+  'Clean the scope first': '先清洁镜头',
+  'Move closer': '再靠近一点',
+  'Centre the target': '把目标放到正中',
+  'Hold steady': '保持住',
   // bedside
   'Surgeon requests': '医生的要求', 'Robot arms': '机械臂', 'Instrument tray — tap one, then hold Install': '器械盘：先点选，再按住插入', 'Assistant': '助手操作', 'Theatre log': '手术室记录',
   'No requests from the surgeon': '医生暂时没有要求', 'Remove scope': '取出镜头', 'Insert scope': '插入镜头', 'Suction': '吸引', 'Pass mesh': '递补片', 'Retrieve specimen': '取出标本',

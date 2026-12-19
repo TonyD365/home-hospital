@@ -647,8 +647,7 @@ export function buildWorld(scene, def, opts = {}) {
         if (d.p.y <= floorY) { st.pud = (st.pud || 0) + 0.02; d.dead = true; root.remove(d.m); }
       });
       st.drops = st.drops.filter(d => !d.dead).slice(-30);
-      const pr = Math.min(2.2, 0.3 + (st.pud || 0) * 0.25);
-      st.puddle.visible = true; st.puddle.position.set(src.x, floorY + 0.02, src.z); st.puddle.scale.set(pr, 0.04, pr * 0.85);
+      st.puddle.visible = false;
     });
     for (let i = s.bleeds.length; i < streams.length; i++) { const st = streams[i]; if (!st) continue; st.rill.visible = false; st.drops.forEach(d => d.m && root.remove(d.m)); st.drops = []; }
     bloodPool.visible = s.blood > 0.02;
