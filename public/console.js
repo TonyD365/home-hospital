@@ -1003,7 +1003,7 @@ function begin(id) {
   audioInit();
   G.pro = $('optPro').checked;
   G.needle = { at: 'arm', arm: null }; G.knotP = { wraps: 0, acc: 0, ang: null }; G.sg = def.sutures ? sutGeom() : null;
-  G.beginner = $('optBeginner').checked && !G.pro;
+  G.beginner = $('optBeginner').checked;   // works together with professional mode
   ctrl = $('optCtrl').value;
   $('c').style.cursor = ctrl === 'split' ? 'crosshair' : '';
   if (!peers.bedside) autoSetup();
