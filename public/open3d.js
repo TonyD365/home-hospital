@@ -246,7 +246,16 @@ const hlRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32), new THREE.
 hlRing.rotation.x = -Math.PI / 2; hlRing.renderOrder = 10; hlRing.visible = false; fx.add(hlRing);
 const hlLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffd34d, dashSize: 0.35, gapSize: 0.25, depthTest: false, transparent: true }));
 hlLine.renderOrder = 10; hlLine.visible = false; fx.add(hlLine);
-function showLine(a, b, y) { hlLine.geometry.setFromPoints([a.clone().setY(y + 0.05), b.clone().setY(y + 0.05)]); hlLine.computeLineDistances(); hlLine.visible = true; }
+// beginner guide: a thick dashed yellow strip along where to cut (WebGL lines are only 1 px wide)
+const dashMat = new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9, depthTest: false });
+const dashGeo = new THREE.PlaneGeometry(1, 1); dashGeo.rotateX(-Math.PI / 2);
+const dashes = new THREE.Group(); dashes.renderOrder = 10; fx.add(dashes);
+function showLine(a, b, y) {
+  dashes.clear(); const L = a.distanceTo(b), n = Math.max(4, Math.round(L / 0.55)), ang = Math.atan2(b.x - a.x, b.z - a.z);
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(dashGeo, dashMat); m.renderOrder = 10; const p = a.clone().lerp(b, (i + 0.5) / n); m.position.set(p.x, y + 0.06, p.z); m.rotation.y = ang; m.scale.set(0.12, 1, L / n * 0.6); dashes.add(m); }
+  for (const e of [a, b]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), dashMat); m.rotation.x = -Math.PI / 2; m.position.set(e.x, y + 0.06, e.z); m.renderOrder = 10; dashes.add(m); }
+  dashes.visible = true;
+}
 const bloodMat = new THREE.MeshPhysicalMaterial({ color: 0x6a0a0a, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.92 });
 function addBleeder(p, layer, rate) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), bloodMat); m.rotation.x = -Math.PI / 2; m.position.copy(p).setY(Y[layer] + 0.03); m.scale.setScalar(0.05); fx.add(m);
@@ -574,7 +583,7 @@ function update(dt) {
   const st = step();
   // bleeding
   let bl = 0;
-  for (const b of S.bleeders) { if (!b.on) continue; b.r = Math.min(1.6, b.r + dt * 0.25 * b.rate); b.m.scale.setScalar(b.r); bl += b.rate; }
+  for (const b of S.bleeders) { if (!b.on) { if (b.r > 0.1) { b.r = Math.max(0.1, b.r - dt * 0.8); b.m.scale.setScalar(b.r); } continue; } b.r = Math.min(0.7, b.r + dt * 0.25 * b.rate); b.m.scale.setScalar(b.r); bl += b.rate; }
   S.ebl += bl * dt * 4;
   S.hr += ((78 + S.ebl / 20 + (S.bleeders.some(b => b.on) ? 4 : 0)) - S.hr) * dt * 0.5;
   S.sbp += ((124 - Math.max(0, S.ebl - 300) / 8) - S.sbp) * dt * 0.4;
@@ -622,7 +631,7 @@ function update(dt) {
   highlight();
 }
 function highlight() {
-  hlRing.visible = false; hlLine.visible = false;
+  hlRing.visible = false; hlLine.visible = false; dashes.visible = false;
   if (!S.beginner || !S.started) return;
   const st = step().k;
   if (st === 'mark') { hlRing.position.set(MCB.x, 0.05, MCB.z); hlRing.visible = true; return; }
