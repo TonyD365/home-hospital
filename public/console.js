@@ -124,6 +124,7 @@ function closeSetup() {
 }
 function cpbAct(act) {
   const st = def.steps[G.step]; if (!st || st.cpb !== act || G.phase !== 'surgery') return;
+  if (clin && ((act === 'on' && G.cpb === 0) || (act === 'off' && G.cpb === 1))) { const no = clin.cpbGate(act); if (no) { toast(no, 'bad'); beep(300, 0.3); return; } }
   if (act === 'on' && G.cpb === 0) { G.cpb = 1; toast('On bypass — cardioplegia given, the heart has stopped', 'good'); msgOut('Perfusion: full flow on bypass, heart arrested.', 'good'); }
   else if (act === 'off' && G.cpb === 1) { G.cpb = 2; toast('Heart restarted — off bypass', 'good'); msgOut('Perfusion: weaned off bypass, heart beating.', 'good'); }
   beep(880, 0.15);
@@ -823,7 +824,7 @@ function step(dt) {
   if (!G.fogOn) { G.fogTimer -= dt; if (G.fogTimer <= 0) { G.fogOn = true; toast('Lens is fogging — ask the bedside nurse to clean the scope', 'warn'); msgOut('Surgeon: the scope is fogged, please clean the lens', 'warn'); } }
   else G.fog = Math.min(0.9, G.fog + dt * 0.12);
   // steps
-  while (G.step < def.steps.length && def.steps[G.step].done(E)) { if (clin) clin.C.log.push({ t: clin.C.t, text: `Done: ${def.steps[G.step].t}`, kind: 'good' }); G.step++; G.lookT = 0; beep(1046, 0.12); renderSteps(); if (G.step < def.steps.length) msgOut(`Next step: ${def.steps[G.step].t}`, 'info'); }
+  while (G.step < def.steps.length && def.steps[G.step].done(E)) { if (clin) clin.C.log.push({ t: clin.C.t, text: `Done: ${def.steps[G.step].t}`, kind: 'good' }); G.step++; G.lookT = 0; beep(1046, 0.12); renderSteps(); if (clin) clin.onStep(G.step, def.steps[G.step]); if (G.step < def.steps.length) msgOut(`Next step: ${def.steps[G.step].t}`, 'info'); }
   if (G.step >= def.steps.length) startClosing();
   else if (G.bloodLoss > 1800) finish(false, 'Hemorrhagic shock — estimated blood loss over 1.8 L');
 }

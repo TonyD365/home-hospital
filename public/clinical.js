@@ -6,18 +6,69 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // procedure-specific clinical facts (what the checklist answers should be)
+const SO = (proc, spec) => [`Procedure recorded: ${proc}`, 'Instrument, sponge and needle counts correct', `Specimen labelled: ${spec}, with patient name`, 'Equipment problems addressed', 'Key concerns for recovery handed over'];
 const CLIN = {
   appendectomy: {
+    site: 'right iliac fossa', imaging: 'ultrasound / CT',
     position: 'trend-left', positionWhy: 'Trendelenburg with the right side up (left tilt) lets the small bowel fall away from the right iliac fossa.',
-    abx: 'cefaz-metro', iap: 12, blood: '<100', perforatedChance: 0.3,
-    signOut: ['Procedure recorded: laparoscopic (robotic) appendectomy', 'Instrument, sponge and needle counts correct', 'Specimen labelled: appendix, with patient name', 'Equipment problems addressed', 'Key concerns for recovery handed over'],
+    abx: 'cefaz-metro', abxWhy: 'Appendicitis needs cover for gut anaerobes: cefazolin + metronidazole.', iap: 12, blood: '<100', perforatedChance: 0.3, vagal: 0.4,
+    signOut: SO('laparoscopic (robotic) appendectomy', 'appendix'),
+  },
+  hernia: {
+    site: 'groin, operative side', imaging: 'none needed (clinical diagnosis)',
+    position: 'trend-flat', positionWhy: 'Supine with 10–15° head-down and arms tucked: the bowel falls out of the pelvis and both groins are reachable.',
+    abx: 'cefaz', abxWhy: 'A permanent mesh is implanted: one dose of cefazolin covers skin flora.', iap: 12, blood: '<100', vagal: 0.3,
+    extra: [{ k: 'bladder', q: 'Bladder before incision', opts: [['void', 'Patient voided just before (or catheter in)'], ['full', 'Not needed']], ok: 'void', why: 'A full bladder rises into the field and can be injured when the peritoneal flap is raised.' }],
+    signOut: SO('robotic TAPP inguinal hernia repair with mesh', 'none (mesh implanted: record the lot number)'),
+  },
+  chole: {
+    site: 'right upper quadrant', imaging: 'ultrasound (gallstones, duct diameter)',
+    position: 'rev-right', positionWhy: 'Reverse Trendelenburg with the right side up: the bowel and colon drop away from the gallbladder.',
+    abx: 'cefaz', abxWhy: 'Clean-contaminated biliary surgery: a single dose of cefazolin.', iap: 12, blood: '<100', vagal: 0.3,
+    signOut: SO('robotic cholecystectomy', 'gallbladder'),
+  },
+  meckel: {
+    site: 'abdomen (midline / right lower)', imaging: 'technetium (Meckel) scan',
+    position: 'trend-left', positionWhy: 'Head down, right side up: the terminal ileum comes up out of the pelvis.',
+    abx: 'cefaz-metro', abxWhy: 'The bowel is opened: cover gut anaerobes with cefazolin + metronidazole.', iap: 12, blood: '<100', vagal: 0.3,
+    signOut: SO('robotic Meckel\'s diverticulectomy', 'Meckel\'s diverticulum'),
+  },
+  ovary: {
+    site: 'pelvis, operative side', imaging: 'pelvic ultrasound',
+    position: 'litho', positionWhy: 'Low lithotomy with steep Trendelenburg: the bowel falls out of the pelvis and the uterus can be manipulated from below.',
+    abx: 'cefaz', abxWhy: 'Gynaecological surgery: one dose of cefazolin.', iap: 12, blood: '<100', vagal: 0.3,
+    extra: [{ k: 'preg', q: 'Pregnancy test', opts: [['neg', 'Urine hCG negative today'], ['skip', 'Not needed']], ok: 'neg', why: 'Every patient who could be pregnant needs a pregnancy test on the day of pelvic surgery.' }],
+    signOut: SO('robotic ovarian cystectomy', 'ovarian cyst'),
+  },
+  kidney: {
+    site: 'flank, operative side', imaging: 'contrast CT (tumour, renal artery)',
+    position: 'flank', positionWhy: 'Lateral decubitus with the kidney rest raised and the table flexed: opens the space between the ribs and the pelvis.',
+    abx: 'cefaz', abxWhy: 'Urological clean-contaminated surgery: one dose of cefazolin.', iap: 12, blood: '>500', vagal: 0.2,
+    extra: [{ k: 'xm', q: 'Blood bank', opts: [['xm', 'Group and cross-match: 2 units ready'], ['gs', 'Group and save only']], ok: 'xm', why: 'Partial nephrectomy can bleed fast when the clamp comes off: have cross-matched blood in the room.' }],
+    wit: true,
+    signOut: SO('robotic partial nephrectomy', 'renal tumour, with margins inked'),
+  },
+  asd: {
+    site: 'right chest', imaging: 'transoesophageal echo (defect size and rims)',
+    position: 'right-up', positionWhy: 'Supine with the right chest raised 30° and the right arm down: opens the right intercostal spaces for the ports.',
+    abx: 'cefaz', abxWhy: 'Cardiac surgery: cefazolin, re-dosed if bypass runs over 4 hours.', iap: 8, iapWhy: 'CO₂ in the chest is kept low (5–8 mmHg) to avoid pressing on the heart.', blood: '>500', vagal: 0, cardiac: true,
+    extra: [{ k: 'tee', q: 'Echo probe', opts: [['tee', 'TOE probe in and working'], ['none', 'Not needed']], ok: 'tee', why: 'TOE guides cannulation, confirms the repair and checks for air before coming off bypass.' }],
+    signOut: SO('robotic ASD closure with patch on bypass', 'none'),
+  },
+  mitral: {
+    site: 'right chest', imaging: 'transoesophageal echo (prolapsing segment)',
+    position: 'right-up', positionWhy: 'Supine with the right chest raised 30° and the right arm down: opens the right intercostal spaces for the ports.',
+    abx: 'cefaz', abxWhy: 'Cardiac surgery with an implant (annuloplasty ring): cefazolin, re-dosed on long bypass.', iap: 8, iapWhy: 'CO₂ in the chest is kept low (5–8 mmHg) to avoid pressing on the heart.', blood: '>500', vagal: 0, cardiac: true,
+    extra: [{ k: 'tee', q: 'Echo probe', opts: [['tee', 'TOE probe in and working'], ['none', 'Not needed']], ok: 'tee', why: 'TOE shows the leaking segment before and the repair after; no repair is accepted without it.' }],
+    signOut: SO('robotic mitral valve repair with annuloplasty ring', 'resected posterior leaflet segment'),
   },
 };
-const DEFAULT = { position: 'supine', positionWhy: '', abx: 'cefaz', iap: 12, blood: '<100', perforatedChance: 0, signOut: ['Procedure recorded', 'Instrument, sponge and needle counts correct', 'Specimen labelled', 'Equipment problems addressed', 'Key concerns for recovery handed over'] };
+const DEFAULT = { site: 'operative site', imaging: 'imaging', vagal: 0.3, extra: [], position: 'supine', positionWhy: '', abx: 'cefaz', iap: 12, blood: '<100', perforatedChance: 0, signOut: ['Procedure recorded', 'Instrument, sponge and needle counts correct', 'Specimen labelled', 'Equipment problems addressed', 'Key concerns for recovery handed over'] };
 
 const POSITIONS = [
   ['supine', 'Supine, flat'], ['trend-left', 'Trendelenburg 15°, tilted left (right side up)'], ['trend-right', 'Trendelenburg 15°, tilted right (left side up)'],
-  ['rev-right', 'Reverse Trendelenburg, tilted left (right side up)'], ['litho', 'Lithotomy'],
+  ['trend-flat', 'Trendelenburg 15°, level, arms tucked'], ['rev-right', 'Reverse Trendelenburg, tilted left (right side up)'], ['litho', 'Low lithotomy, steep Trendelenburg'],
+  ['flank', 'Lateral decubitus (flank), kidney rest up, table flexed'], ['right-up', 'Supine, right chest raised 30°, right arm down'],
 ];
 const ABX = [
   ['none', 'No antibiotic'], ['cefaz', 'Cefazolin 2 g IV'], ['cefaz-metro', 'Cefazolin 2 g IV + metronidazole 500 mg IV'], ['vanc', 'Vancomycin 1 g IV'],
@@ -46,7 +97,7 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
       <div class="cols">
         <section><h3>Sign in <small>before induction of anaesthesia</small></h3>
           ${chk('id', 'Patient has confirmed identity, site, procedure and consent')}
-          ${chk('site', 'Site marked (right iliac fossa)')}
+          ${chk('site', `Site marked (${cf.site})`)}
           ${chk('anaes', 'Anaesthesia machine and medication check complete')}
           ${chk('ox', 'Pulse oximeter on the patient and functioning')}
           ${chk('allergy', 'Known allergy checked')}
@@ -57,11 +108,12 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
           ${chk('team', 'All team members introduced by name and role')}
           ${chk('confirm', 'Surgeon, anaesthetist and nurse confirm patient, site and procedure')}
           <label class="q">Antibiotic prophylaxis given in the last 60 minutes<select id="poAbx"><option value="">Choose…</option>${ABX.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-          ${chk('imaging', 'Essential imaging displayed (ultrasound / CT)')}
+          ${chk('imaging', `Essential imaging displayed (${cf.imaging})`)}
+          ${cf.extra.map(x => `<label class="q">${x.q}<select id="poX_${x.k}"><option value="">Choose…</option>${x.opts.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>`).join('')}
           ${chk('vte', 'VTE prophylaxis: compression stockings and calf pumps on')}
           ${chk('ster', 'Sterility of instruments confirmed (indicator results)')}
           <label class="q">Patient position<select id="poPos"><option value="">Choose…</option>${POSITIONS.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-          <label class="q">Insufflation pressure<select id="poIap">${[8, 10, 12, 15, 18].map(v => `<option value="${v}" ${v === 12 ? 'selected' : ''}>${v} mmHg</option>`).join('')}</select></label>
+          <label class="q">${cf.cardiac ? 'Chest CO₂ insufflation pressure' : 'Insufflation pressure'}<select id="poIap"><option value="">Choose…</option>${[5, 8, 10, 12, 15, 18].map(v => `<option value="${v}">${v} mmHg</option>`).join('')}</select></label>
         </section>
       </div>
       <footer><span class="muted">Every box must be confirmed out loud by the team. Wrong answers are recorded in the report.</span><button id="poGo" class="primary">Time out complete: start</button></footer></div>`;
@@ -70,12 +122,14 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
       const boxes = [...el.querySelectorAll('input[type=checkbox]')];
       C.checklist = boxes.map(b => ({ k: b.dataset.k, text: b.parentElement.textContent.trim(), ok: b.checked }));
       const pos = $('poPos').value, abx = $('poAbx').value, blood = $('poBlood').value, iap = +$('poIap').value;
-      if (!pos || !abx || !blood) { toast('Answer the position, antibiotic and blood-loss questions first', 'warn'); return; }
+      const xs = cf.extra.map(x => [x, $('poX_' + x.k).value]);
+      if (!pos || !abx || !blood || !iap || xs.some(([, v]) => !v)) { toast('Answer every question on the checklist first', 'warn'); return; }
       C.choices = { pos, abx, blood, iap };
       C.checklist.push({ k: 'pos', text: `Position: ${POSITIONS.find(p => p[0] === pos)[1]}`, ok: pos === cf.position, why: cf.positionWhy });
-      C.checklist.push({ k: 'abx', text: `Antibiotic: ${ABX.find(a => a[0] === abx)[1]}`, ok: abx === cf.abx, why: def.id === 'appendectomy' ? 'Appendicitis needs cover for gut anaerobes: cefazolin + metronidazole.' : '' });
+      C.checklist.push({ k: 'abx', text: `Antibiotic: ${ABX.find(a => a[0] === abx)[1]}`, ok: abx === cf.abx, why: cf.abxWhy || '' });
+      for (const [x, v] of xs) C.checklist.push({ k: x.k, text: `${x.q}: ${x.opts.find(o => o[0] === v)[1]}`, ok: v === x.ok, why: x.why });
       C.checklist.push({ k: 'blood', text: `Blood-loss risk: ${blood === '<100' ? 'low' : 'high'}`, ok: blood === cf.blood });
-      C.checklist.push({ k: 'iap', text: `Insufflation pressure ${iap} mmHg`, ok: iap >= 10 && iap <= 15, why: 'Standard adult pneumoperitoneum is 12 to 15 mmHg; higher pressure raises CO₂ absorption and lowers venous return.' });
+      C.checklist.push({ k: 'iap', text: `Insufflation pressure ${iap} mmHg`, ok: cf.cardiac ? iap >= 5 && iap <= 8 : iap >= 10 && iap <= 15, why: cf.iapWhy || 'Standard adult pneumoperitoneum is 12 to 15 mmHg; higher pressure raises CO₂ absorption and lowers venous return.' });
       C.iapSet = iap;
       el.remove();
       log(`Time out completed. Position: ${POSITIONS.find(p => p[0] === pos)[1]}. ${ABX.find(a => a[0] === abx)[1]} given.`);
@@ -101,6 +155,7 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     ['Anaesthesia', [['atropine', 'Atropine 0.5 mg IV'], ['vent', 'Increase minute ventilation'], ['fluid', 'Crystalloid bolus 500 mL'], ['phenyl', 'Phenylephrine 100 mcg IV'], ['blood', 'Transfuse 2 units of red cells']]],
     ['Surgeon', [['convert', 'Convert to open surgery']]],
   ];
+  if (cf.cardiac) ACTIONS.splice(2, 0, ['Perfusion', [['heparin', 'Heparin 300 U/kg IV, check ACT'], ['deair', 'De-air the heart (fill, ventilate, vent on)'], ['protamine', 'Protamine to reverse heparin']]]);
   function teamPanel() {
     let el = $('team');
     if (el) { el.remove(); return; }
@@ -120,10 +175,47 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     else if (a === 'fluid') { C.fluids += 500; say('Fluid bolus please'); log('Anaesthetist: 500 mL Hartmann\'s running.'); }
     else if (a === 'phenyl') { C.pressor = 1; say('Pressor please'); log('Anaesthetist: phenylephrine 100 mcg given.'); }
     else if (a === 'blood') { C.prbc += 2; say('Get blood in'); log('Anaesthetist: 2 units of red cells running.'); }
+    else if (a === 'heparin') { C.heparin = true; say('Heparin please, let me know the ACT'); log('Anaesthetist: heparin given. Perfusionist: ACT 520 s, safe to go on bypass.'); }
+    else if (a === 'deair') { if (C.arrested) { C.deaired = true; say('De-air please'); log('Anaesthetist: lungs inflated. Perfusionist: heart filling, vent on. TOE: no residual air.'); } else log('Perfusionist: we are not on bypass, nothing to de-air.'); }
+    else if (a === 'protamine') { if (C.offPump) { C.protamine = true; say('Protamine please'); log('Anaesthetist: protamine running slowly. ACT back to 120 s.'); } else log('Perfusionist: not yet, we are still on bypass!', 'bad'); }
     else if (a === 'convert') { C.converted = true; say('Converting to open'); log('Converting to open surgery.', 'warn'); onAbort('Converted to open surgery', true); }
     for (const ev of C.events) if (!ev.done && ev.fix && ev.fix(a)) { ev.done = true; ev.resp = C.t - ev.t0; log(`${ev.name}: resolved after ${Math.round(ev.resp)} s.`, 'good'); }
     banner();
     beep(880, 0.05);
+  }
+
+  // ---------------- procedure gates (called by the console) ----------------
+  // returns a message if the step must not go ahead yet
+  function cpbGate(act) {
+    if (act === 'on' && !C.heparin) { C.gateMiss = (C.gateMiss || 0) + 1; log('Perfusionist: "I can\'t go on bypass, the patient isn\'t heparinised." (Press T: heparin)', 'bad'); return 'Give heparin first (T)'; }
+    if (act === 'off' && !C.deaired) { C.gateMiss = (C.gateMiss || 0) + 1; log('TOE: air in the left ventricle. Perfusionist: "De-air before we come off." (Press T)', 'bad'); return 'De-air the heart first (T)'; }
+    if (act === 'on') C.arrested = true;
+    if (act === 'off') { C.arrested = false; C.offPump = C.t; }
+    return '';
+  }
+  function onStep(i, st) {
+    if (!st) return;
+    // cholecystectomy: Critical View of Safety time-out before anything is clipped
+    if (def.id === 'chole' && /^Clip/.test(st.t)) cvsSheet();
+    // partial nephrectomy: warm ischaemia clock between clamp and release
+    if (cf.wit && /^Lift the tumor/.test(st.t)) { C.witStart = C.t; log('Renal artery clamped: warm ischaemia time starts.', 'warn'); }
+    if (cf.wit && /^Specimen/.test(st.t) && C.witStart != null && C.wit == null) { C.wit = C.t - C.witStart; log(`Clamp off: warm ischaemia ${fmtT(C.wit)}.`, C.wit > 25 * 60 ? 'bad' : 'good'); }
+  }
+  function cvsSheet() {
+    const el = document.createElement('div'); el.className = 'overlay show preop';
+    const items = [['tri', 'Calot\'s triangle cleared of fat and fibrous tissue', 1], ['plate', 'Lower third of the gallbladder separated from the liver bed (cystic plate seen)', 1],
+      ['two', 'Only two structures enter the gallbladder: cystic duct and cystic artery', 1], ['cbd', 'Common bile duct dissected out along its length', 0]];
+    el.innerHTML = `<div class="sheet narrow"><header><div><h2>Critical View of Safety</h2><p>Time out before clipping anything</p></div></header>
+      <section>${items.map(([k, t]) => chk('cvs_' + k, t)).join('')}</section>
+      <footer><span class="muted">Tick only what is true. If the view is not reached, do not clip.</span><button id="cvsGo" class="primary">Confirmed: clip</button></footer></div>`;
+    document.body.appendChild(el);
+    el.querySelector('#cvsGo').onclick = () => {
+      const got = items.map(([k, t, want]) => ({ t, want, on: el.querySelector(`[data-k=cvs_${k}]`).checked }));
+      C.cvs = got.every(g => !!g.want === g.on);
+      C.checklist.push({ k: 'cvs', text: 'Critical View of Safety', ok: C.cvs, why: 'All three criteria (cleared triangle, lower gallbladder off the liver, only two structures) — and never dissect the common bile duct.' });
+      log(C.cvs ? 'Critical View of Safety confirmed.' : 'Critical View of Safety not correctly confirmed.', C.cvs ? 'good' : 'bad');
+      el.remove();
+    };
   }
 
   // ---------------- events ----------------
@@ -140,7 +232,7 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     el.innerHTML = open.map(e => `<div><b>${e.name}</b>${beginner() && HOW[e.kind] ? `<span>${HOW[e.kind]}</span>` : ''}</div>`).join('');
   }
   const ev = (name, fix, extra = {}) => { const e = { name, t0: C.t, fix, done: false, ...extra }; C.events.push(e); log(`⚠ ${name}`, 'bad'); beep(440, 0.4); banner(); return e; };
-  let vagalArmed = Math.random() < 0.4;
+  let vagalArmed = Math.random() < cf.vagal;
 
   // ---------------- physiology (runs every frame) ----------------
   function tick(dt, G, phase, insuffDone) {
@@ -190,6 +282,9 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     for (const c of G.comp) critical.push(`Injury: ${c}`);
     if (G.bloodLoss > 200) critical.push(`Blood loss ${Math.round(G.bloodLoss)} mL (expected under 100 mL)`);
     if (def.id === 'appendectomy' && C.lowIapT < 3 && ok) critical.push('Haemostasis was not checked at low pressure (8 mmHg) before finishing');
+    if (cf.cardiac && C.gateMiss) critical.push(`Tried to change bypass without heparin or de-airing (${C.gateMiss}×)`);
+    if (cf.cardiac && ok && !C.protamine) critical.push('Heparin was not reversed with protamine after coming off bypass');
+    if (cf.wit && C.wit > 25 * 60) critical.push(`Warm ischaemia ${fmtT(C.wit)} (keep under 25 minutes)`);
     const pass = ok && !C.converted && critical.length === 0;
     const pathTotal = (C.path[1] + C.path[2] + C.path[3]) * 1.2;   // scene units ≈ cm
     const row = (a, b, cls = '') => `<tr><td>${a}</td><td class="${cls}">${b}</td></tr>`;
@@ -197,6 +292,7 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
       <div class="verdict ${pass ? 'ok' : 'no'}"><b>${pass ? 'Competent' : ok ? 'Not yet competent' : 'Procedure not completed'}</b><span>${why || (pass ? 'All critical items met.' : `${critical.length} item(s) to work on.`)}</span></div>
       <table>
         ${row('Total theatre time', fmtT(G.time))}${row('Console time', fmtT((G.surgEnd || G.time) - G.setupT))}
+        ${cf.wit && C.wit != null ? row('Warm ischaemia time', fmtT(C.wit), C.wit > 25 * 60 ? 'bad' : '') : ''}
         ${row('Estimated blood loss', `${Math.round(G.bloodLoss)} mL`, G.bloodLoss > 200 ? 'bad' : '')}
         ${row('Instrument path length', `${Math.round(pathTotal)} cm (Arm 1 ${Math.round(C.path[1] * 1.2)}, Arm 2 ${Math.round(C.path[2] * 1.2)}, Arm 3 ${Math.round(C.path[3] * 1.2)})`)}
         ${row('Energy activations', `${C.energyN} (${Math.round(C.energyT)} s total)`)}
@@ -214,5 +310,5 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
   const ext = () => { C.minSbp = Math.min(C.minSbp || 999, C.sbp); C.maxCo2 = Math.max(C.maxCo2 || 0, C.etco2); };
   setInterval(ext, 1000);
 
-  return { C, cf, preop, signOut, teamPanel, act, tick, trackArm, report, log };
+  return { C, cf, cpbGate, onStep, preop, signOut, teamPanel, act, tick, trackArm, report, log };
 }
