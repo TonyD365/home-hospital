@@ -125,7 +125,7 @@ function cpbAct(act) {
 function startClosing() {
   if (G.phase !== 'surgery') return;
   G.phase = 'closing'; G.cl = { i: 0, out: {}, skin: {}, gas: 0 }; G.surgEnd = G.time; grasp = null;
-  document.exitPointerLock && document.exitPointerLock();
+  unlockPointer();
   toast('Procedure steps complete — bedside closing', 'good'); msgOut('Surgery done. Closing: remove the instruments.', 'good'); beep(1318, 0.2);
   if (!peers.bedside) {
     const seq = [() => ['1', '2', '3'].forEach(nurseRemove), () => onNet({ t: 'scopeOut' }), () => closeAct({ act: 'undock' }), () => closeAct({ act: 'gas' }),
@@ -472,6 +472,15 @@ function onTrackpad(list) {
     const old = tpF.get(id);
     now.set(id, { x, y, size: sz, hand: old ? old.hand : tpZone(x, y), dx: old ? x - old.x : 0, dy: old ? y - old.y : 0 });
   }
+  // per-finger press: a finger pushing harder (contact grows well above its resting size) squeezes
+  // the instrument of the zone it is in; several fingers can press at once.
+  for (const [id, f] of now) {
+    const old = tpF.get(id);
+    f.base = old ? Math.min(old.base, f.size) : f.size;
+    f.down = old ? old.down : false;
+    if (!f.down && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
+    else if (f.down && f.size < f.base * 1.3) f.down = false;
+  }
   tpF.clear(); for (const [k, v] of now) tpF.set(k, v);
   tpPedals(now);
   if (keys.Space) return;
@@ -488,6 +497,23 @@ function onTrackpad(list) {
     hand = h;
   }
 }
+let tpLastPress = 0;
+function tpPress(zone) {
+  const id = zone === 'L' ? '1' : zone === 'R' ? '2' : zone === 'M' ? '3' : null;
+  if (!id || !playing()) return;
+  tpLastPress = performance.now(); hand = zone; tpSqueeze(id);
+}
+function tpSqueeze(id) {
+  const a = arms[id];
+  if (!a.present || a.status !== 'ok') return;
+  if (!isGrasper(a.type)) { a.closed = true; a.lock = false; onClose(id); setTimeout(() => (a.closed = false), 250); return; }
+  const was = a.closed || a.lock; a.lock = !a.lock;
+  if (a.lock && !was) {
+    onClose(id);
+    if (!(grasp && grasp.arm === id)) { hint('Missed — move closer until it says IN REACH'); setTimeout(() => { a.lock = false; }, 250); }
+  }
+  beep(a.lock ? 900 : 600, 0.04);
+}
 const tpHandForClick = () => {
   let best = null; for (const f of tpF.values()) if (f.hand !== 'Q' && f.hand !== 'E' && (!best || f.size > best.size)) best = f;
   return best ? best.hand : null;
@@ -496,11 +522,36 @@ function zoneHand(e) {
   const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
   return x < 0.45 ? 'L' : x > 0.55 ? 'R' : null;
 }
-const locked = () => ctrl === 'split' || ctrl === 'trackpad' || document.pointerLockElement;
-canvas.addEventListener('click', () => { if (ctrl !== 'split' && G && G.started && !G.over && !document.pointerLockElement) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {} });
+// In the desktop app the web view has no Pointer Lock API: hide the cursor natively and
+// warp it back to the centre of the window, reading movement from screen coordinates.
+const NAT = () => window.pywebview && window.pywebview.api && window.pywebview.api.warp;
+let natLock = false, natLast = null;
+function lockPointer() {
+  if (NAT()) { if (!natLock) { natLock = true; natLast = null; window.pywebview.api.cursor(true); canvas.style.cursor = 'none'; } return; }
+  try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
+}
+function unlockPointer() {
+  if (natLock) { natLock = false; window.pywebview.api.cursor(false); canvas.style.cursor = ''; }
+  unlockPointer();
+}
+const isLocked = () => natLock || !!document.pointerLockElement;
+addEventListener('keydown', e => { if (e.code === 'Escape' && natLock) unlockPointer(); });
+addEventListener('blur', () => natLock && unlockPointer());
+function moveDelta(e) {
+  if (!natLock) return [e.movementX, e.movementY];
+  if (!natLast) { natLast = [e.screenX, e.screenY]; return [0, 0]; }
+  let dx = e.screenX - natLast[0], dy = e.screenY - natLast[1];
+  natLast = [e.screenX, e.screenY];
+  if (Math.abs(dx) > 120 || Math.abs(dy) > 120) return [0, 0];   // the jump from a warp
+  const cx = e.screenX - e.clientX + innerWidth / 2, cy = e.screenY - e.clientY + innerHeight / 2;
+  if (Math.hypot(e.screenX - cx, e.screenY - cy) > 150) { window.pywebview.api.warp(cx, cy); natLast = [cx, cy]; }
+  return [dx, dy];
+}
+const locked = () => ctrl === 'split' || ctrl === 'trackpad' || isLocked();
+canvas.addEventListener('click', () => { if (ctrl !== 'split' && G && G.started && !G.over && !isLocked()) lockPointer(); });
 document.addEventListener('mousemove', e => {
   if (!playing() || !locked() || ctrl === 'trackpad') return;
-  const dx = e.movementX, dy = e.movementY;
+  const [dx, dy] = moveDelta(e);
   if (ctrl === 'split' && !keys.KeyC) { const z = zoneHand(e); if (!z) return; hand = z; }
   if (keys.KeyC) { cam.yaw -= dx * 0.003; cam.pitch = clamp(cam.pitch - dy * 0.003, -1.5, -0.15); return; }
   if (keys.Space) return;
@@ -558,7 +609,12 @@ document.addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.metaKey)
 document.addEventListener('mousedown', e => {
   if (!playing() || !locked()) return;
   if (ctrl === 'split') { const z = zoneHand(e); if (!z) return; hand = z; }
-  if (ctrl === 'trackpad') { const z = tpHandForClick(); if (z) hand = z; }
+  if (ctrl === 'trackpad') {
+    // the per-finger detector already handled this press; the system click is only a fallback
+    if (performance.now() - tpLastPress < 400 || performance.now() - tpSeen < 1000 && [...tpF.values()].some(f => f.down)) return;
+    setTimeout(() => { if (performance.now() - tpLastPress < 500) return; const z = tpHandForClick(); if (z) tpPress(z); }, 120);
+    return;
+  }
   const a = arms[activeArm()];
   if (!a.present || a.status !== 'ok') return;
   if (e.button === 0 && ctrl === 'trackpad' && !isGrasper(a.type)) {
@@ -805,7 +861,7 @@ function hud() {
   $('camInfo').classList.toggle('contact', G.time - (G.contact || -9) < 0.3);
   $('camInfo').textContent = G.time - (G.contact || -9) < 0.3 ? 'TISSUE CONTACT' : keys.KeyC ? 'CAMERA CONTROL' : keys.Space ? 'CLUTCH' : 'SCOPE 30° · MOTION SCALING 3:1';
   $('tpStatus').textContent = performance.now() - tpSeen < 2000 ? 'TRACKPAD HELPER ✓' : (ctrl === 'trackpad' ? 'TRACKPAD HELPER NOT RUNNING' : '');
-  $('lockHint').classList.toggle('show', ctrl === 'classic' && G.phase === 'surgery' && G.started && !G.over && !document.pointerLockElement && !picker);
+  $('lockHint').classList.toggle('show', ctrl === 'classic' && G.phase === 'surgery' && G.started && !G.over && !isLocked() && !picker);
   $('zones').classList.toggle('show', ctrl !== 'classic' && G.started && !G.over && G.phase === 'surgery');
   $('zones').dataset.hand = hand;
   { const m = $('tpMap'); m.style.display = ctrl === 'trackpad' ? 'grid' : 'none'; if (ctrl === 'trackpad') { const on = new Set([...tpF.values()].map(f => f.hand)); for (const [c, k] of [['q', 'Q'], ['m', 'M'], ['e', 'E'], ['l', 'L'], ['r', 'R']]) m.querySelector('.' + c).classList.toggle('on', on.has(k)); } }
@@ -831,7 +887,7 @@ function toast(text, kind = '') {
 
 function finish(ok, why) {
   if (G.over) return;
-  G.over = true; orStop(); ok ? sfx.done() : sfx.fail(); document.exitPointerLock && document.exitPointerLock();
+  G.over = true; orStop(); ok ? sfx.done() : sfx.fail(); unlockPointer();
   const timePen = Math.max(0, (G.surgEnd || G.time) - G.setupT - 240) * 0.8;
   const score = Math.max(0, Math.round(1000 - timePen - G.penalty - G.bloodLoss * 0.3 - G.wrong * 40));
   const grade = !ok ? 'F' : score > 900 ? 'S' : score > 780 ? 'A' : score > 620 ? 'B' : score > 450 ? 'C' : 'D';
@@ -884,7 +940,7 @@ function start(id) {
   setupMsg();
   $('start').classList.remove('show');
   goFullscreen();
-  if (ctrl !== 'split') try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
+  if (ctrl !== 'split') lockPointer();
   msgOut(`Surgeon started: ${def.name}`, 'info');
 }
 $('again').onclick = () => { $('end').classList.remove('show'); $('start').classList.add('show'); };

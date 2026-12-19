@@ -1,5 +1,5 @@
 import { CTVolume, CT_WINDOWS } from './imaging.js';
-import { US_PARTS, CT_PARTS, CASES, XRAY_PARTS, LAB_TESTS, SURGERIES, randomCase, flag, connectHosp, fmtTime, esc } from './hosp.js';
+import { US_PARTS, CT_PARTS, CASES, XRAY_PARTS, LAB_TESTS, SURGERIES, DEVICES, INFUSIONS, randomCase, flag, connectHosp, fmtTime, esc } from './hosp.js';
 import { goFullscreen, beep } from './common.js';
 import { icon } from './icons.js';
 
@@ -47,7 +47,7 @@ function news(v) {
     + n(v.hr, [[51, 90, 0], [41, 50, 1], [91, 110, 1], [111, 130, 2]]) + n(v.temp, [[36.1, 38, 0], [35.1, 36, 1], [38.1, 39, 1], [39.1, 45, 2]]);
 }
 const latestV = p => (p.vitalsLog && p.vitalsLog.length ? p.vitalsLog[p.vitalsLog.length - 1] : null);
-const oIcon = t => `<span class="oi">${icon({ xray: 'xray', blood: 'lab', us: 'us', ct: 'ct', surgery: 'scalpel' }[t] || 'dot', 18)}</span>`;
+const oIcon = (t, part) => `<span class="oi">${icon(t === 'dev' ? (DEVICES[part] || {}).icon || 'dot' : { xray: 'xray', blood: 'lab', us: 'us', ct: 'ct', surgery: 'scalpel' }[t] || 'dot', 18)}</span>`;
 const DX = Object.values(CASES).map(c => c.label).filter(l => !/^Healthy/.test(l));
 
 function render(tick) {
@@ -80,11 +80,11 @@ function render(tick) {
   const orderRow = o => {
     const ready = o.result && o.result.readyAt > Date.now();
     const st = o.status === 'processing' && ready ? `<span class="tag proc" data-ready="${o.result.readyAt}">processing…</span>` : `<span class="tag t-${o.status.replace(' ', '')}">${o.status}</span>`;
-    return `<tr><td>${oIcon(o.type)}</td><td><b>${esc(o.label)}</b>${o.indication ? `<div class="muted small">Indication: ${esc(o.indication)}</div>` : ''}</td>
+    return `<tr><td>${oIcon(o.type, o.part)}</td><td><b>${esc(o.label)}</b>${o.indication ? `<div class="muted small">Indication: ${esc(o.indication)}</div>` : ''}</td>
       <td>${o.priority === 'STAT' ? '<span class="tag stat">STAT</span>' : '<span class="muted">Routine</span>'}</td><td class="muted">${fmtTime(o.created)}</td><td>${st}</td>
       <td class="r">${o.status === 'done' ? `<button class="${o.type === 'surgery' ? '' : 'primary'} sm" data-view="${o.id}">${o.type === 'surgery' ? 'Op note' : 'View'}</button>` : ''}${o.status === 'ordered' ? `<button class="ghost sm" data-cancel="${o.id}">Cancel</button>` : ''}</td></tr>`;
   };
-  const labs = done.filter(o => o.type === 'blood' && o.result && o.result.labs);
+  const labs = done.filter(o => (o.type === 'blood' || o.type === 'dev') && o.result && o.result.labs);
   const lastLabs = labs.length ? labs[labs.length - 1].result.labs : null;
   if (tab === 'summary') {
     body = `<div class="cols">
@@ -114,15 +114,17 @@ function render(tick) {
       ${grp('Radiography', Object.entries(XRAY_PARTS).map(([k, x]) => `<button data-ox="${k}">${icon(x.icon, 16)}<span>${x.label}</span></button>`).join(''))}
       ${grp('Ultrasound', Object.entries(US_PARTS).map(([k, x]) => `<button data-ou="${k}">${icon('us', 16)}<span>${x.label}</span></button>`).join(''))}
       ${grp('Computed tomography', Object.entries(CT_PARTS).map(([k, x]) => `<button data-oc="${k}">${icon('ct', 16)}<span>${x.label}</span></button>`).join(''))}
+      ${[...new Set(Object.values(DEVICES).map(d => d.group))].filter(g => g !== 'Medications').map(g => grp(g, Object.entries(DEVICES).filter(([, d]) => d.group === g).map(([k, d]) => `<button data-od="${k}">${icon(d.icon, 16)}<span>${d.label}</span></button>`).join(''))).join('')}
+      ${grp('IV infusions (run on the pump)', Object.entries(INFUSIONS).map(([k, d]) => `<button data-oi="${k}">${icon('drip', 16)}<span>${d.label} · ${d.rate} mL/h ${d.note}</span></button>`).join(''))}
       ${grp('Surgery (books the robotic theatre)', Object.entries(SURGERIES).map(([k, x]) => `<button data-os="${k}">${icon('scalpel', 16)}<span>${x}</span></button>`).join(''))}
     </section>
     <section class="box"><h3>All orders</h3>${p.orders.length ? `<table class="otab"><tr><th></th><th>Order</th><th>Priority</th><th>Placed</th><th>Status</th><th></th></tr>${p.orders.slice().reverse().map(orderRow).join('')}</table>` : '<div class="muted">No orders yet.</div>'}</section></div>`;
   } else if (tab === 'results') {
     const trend = labs.length ? `<table class="labs trend"><tr><th>Test</th>${labs.map(o => `<th>${fmtTime(o.created)}</th>`).join('')}<th>Reference</th></tr>
       ${LAB_TESTS.filter(t => labs.some(o => t.k in o.result.labs)).map(t => `<tr><td>${t.name}</td>${labs.map(o => { const v = o.result.labs[t.k]; const f = v == null ? '' : flag(t, v); return `<td class="${f ? 'ab' : ''}">${v ?? '–'} ${f ? `<span class="fl fl-${f}">${f}</span>` : ''}</td>`; }).join('')}<td class="muted">${t.lo}–${t.hi} ${t.unit}</td></tr>`).join('')}</table>` : '<div class="muted">No lab results yet.</div>';
-    const img = done.filter(o => ['xray', 'us', 'ct', 'surgery'].includes(o.type)).reverse();
+    const img = done.filter(o => ['xray', 'us', 'ct', 'surgery', 'dev'].includes(o.type)).reverse();
     body = `<div class="cols"><section class="box"><h3>Laboratory — cumulative</h3>${trend}</section>
-      <section class="box"><h3>Imaging & procedures</h3>${img.length ? `<table class="otab">${img.map(o => `<tr class="${o.seen ? '' : 'unseen'}"><td>${oIcon(o.type)}</td><td><b>${esc(o.label)}</b><div class="muted small">${o.report ? 'Reported: ' + esc(o.report.slice(0, 80)) : o.type === 'surgery' ? '' : 'Awaiting report'}</div></td><td class="muted">${fmtTime(o.created)}</td><td class="r"><button class="primary sm" data-view="${o.id}">${o.type === 'surgery' ? 'Op note' : 'Open'}</button></td></tr>`).join('')}</table>` : '<div class="muted">Nothing yet.</div>'}</section></div>`;
+      <section class="box"><h3>Imaging & procedures</h3>${img.length ? `<table class="otab">${img.map(o => `<tr class="${o.seen ? '' : 'unseen'}"><td>${oIcon(o.type, o.part)}</td><td><b>${esc(o.label)}</b><div class="muted small">${o.report ? 'Reported: ' + esc(o.report.slice(0, 80)) : o.type === 'surgery' ? '' : 'Awaiting report'}</div></td><td class="muted">${fmtTime(o.created)}</td><td class="r"><button class="primary sm" data-view="${o.id}">${o.type === 'surgery' ? 'Op note' : 'Open'}</button></td></tr>`).join('')}</table>` : '<div class="muted">Nothing yet.</div>'}</section></div>`;
   } else if (tab === 'vitals') {
     const L = (p.vitalsLog || []).slice().reverse();
     body = `<div class="cols wide-left"><section class="box"><h3>Record observations</h3>
@@ -170,6 +172,8 @@ function render(tick) {
   document.querySelectorAll('[data-ob]').forEach(b => b.onclick = () => order({ type: 'blood', part: b.dataset.ob, label: b.dataset.ob === 'cbc' ? 'Blood count (CBC)' : 'Blood test: full panel' }, '', 'Blood test ordered — draw it with the iPad'));
   document.querySelectorAll('[data-ou]').forEach(b => b.onclick = () => order({ type: 'us', part: b.dataset.ou, label: US_PARTS[b.dataset.ou].label }, 'in exam', 'Ultrasound ordered — open the iPad ultrasound'));
   document.querySelectorAll('[data-oc]').forEach(b => b.onclick = () => order({ type: 'ct', part: b.dataset.oc, label: CT_PARTS[b.dataset.oc].label }, 'in exam', 'CT ordered — open the iPad CT scanner'));
+  document.querySelectorAll('[data-od]').forEach(b => b.onclick = () => order({ type: 'dev', part: b.dataset.od, label: DEVICES[b.dataset.od].label }, 'in exam', `${DEVICES[b.dataset.od].label} ordered — open it on the exam device`));
+  document.querySelectorAll('[data-oi]').forEach(b => b.onclick = () => order({ type: 'dev', part: 'pump', drug: b.dataset.oi, label: 'IV: ' + INFUSIONS[b.dataset.oi].label }, '', 'Infusion ordered — run it on the pump'));
   document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => order({ type: 'surgery', part: b.dataset.os, label: SURGERIES[b.dataset.os] }, 'waiting surgery', 'Surgery booked — it shows on the surgeon console'));
   document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => op({ op: 'status', oid: b.dataset.cancel, status: 'cancelled' }));
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => view(p, p.orders.find(o => o.id === b.dataset.view)));
@@ -210,6 +214,16 @@ function view(p, o) {
     body = `<div class="tech">${esc(r.tech || '')}</div><table class="labs"><tr><th>Test</th><th>Result</th><th></th><th>Reference</th></tr>
       ${LAB_TESTS.filter(t => r.labs && t.k in r.labs).map(t => { const v = r.labs[t.k], f = flag(t, v); return `<tr class="${f ? 'ab' : ''}"><td>${t.name}</td><td><b>${v}</b> ${t.unit}</td><td>${f ? `<span class="fl fl-${f}">${f}</span>` : ''}</td><td class="muted">${t.lo} – ${t.hi}</td></tr>`; }).join('')}</table>
       <h3>Comment</h3><textarea id="xr" rows="3">${esc(o.report || '')}</textarea><button class="primary" id="xsave">Save</button>`;
+  } else if (o.type === 'dev') {
+    const imgs = r.img ? [r.img] : r.imgs || [];
+    body = `<div class="xv"><div class="ximg" style="display:grid;grid-template-columns:${r.img ? '1fr' : 'repeat(auto-fill,minmax(220px,1fr))'};gap:6px;align-content:start;overflow:auto;background:${r.img ? '#fff' : '#000'}">${imgs.map(u => `<img src="${u}" style="width:100%;border-radius:4px">`).join('') || `<div class="muted" style="padding:20px">No images.</div>`}</div>
+      <div class="xside"><div class="tech">${esc(r.tech || '')}</div>
+        ${r.labs ? `<table class="labs">${LAB_TESTS.filter(t => t.k in r.labs).map(t => { const v = r.labs[t.k], f = flag(t, v); return `<tr class="${f ? 'ab' : ''}"><td>${t.name}</td><td><b>${v}</b> ${t.unit}</td><td>${f ? `<span class="fl fl-${f}">${f}</span>` : ''}</td><td class="muted">${t.lo}–${t.hi}</td></tr>`; }).join('')}</table>` : ''}
+        ${r.kv ? `<table class="labs">${r.kv.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>` : ''}
+        ${r.steth ? `<table class="labs"><tr><th>Site</th><th>Heard</th></tr>${r.steth.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>` : ''}
+        ${r.log ? `<h3>Event log</h3><div class="opnote" style="font:12px var(--mono,monospace)">${r.log.map(esc).join('<br>')}</div>` : ''}
+        <h3>Report / interpretation</h3><textarea id="xr" rows="6" placeholder="Findings… Impression…">${esc(o.report || '')}</textarea>
+        <button class="primary" id="xsave">Save report</button></div></div>`;
   } else {
     body = `<div class="opnote">${esc(r.note || 'No operative note.').replace(/\n/g, '<br>')}</div>`;
   }

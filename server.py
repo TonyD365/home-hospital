@@ -111,6 +111,7 @@ class HospitalServer:
             o = {'id': self.nid('O'), 'type': m.get('type'), 'part': m.get('part', ''), 'label': m.get('label') or m.get('type'),
                  'status': 'ordered', 'created': now, 'priority': 'STAT' if m.get('priority') == 'STAT' else 'Routine',
                  'indication': str(m.get('indication') or '')[:200]}
+            if m.get('drug'): o['drug'] = str(m['drug'])[:40]
             p['orders'].append(o); p['log'].append({'at': now, 'text': 'Ordered: ' + o['label']})
         elif op == 'status':
             p, o = self.find_o(m.get('oid'))

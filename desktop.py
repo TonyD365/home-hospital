@@ -51,6 +51,22 @@ class Api:
         w = webview.active_window()
         if w: w.toggle_fullscreen()
 
+    # Native pointer lock for the console (the system web view has no Pointer Lock API).
+    def cursor(self, hide):
+        if platform.system() != 'Darwin': return
+        try:
+            import Quartz
+            (Quartz.CGDisplayHideCursor if hide else Quartz.CGDisplayShowCursor)(Quartz.CGMainDisplayID())
+        except Exception: pass
+
+    def warp(self, x, y):
+        if platform.system() != 'Darwin': return
+        try:
+            import Quartz
+            Quartz.CGWarpMouseCursorPosition((float(x), float(y)))
+            Quartz.CGAssociateMouseAndMouseCursorPosition(True)
+        except Exception: pass
+
     def info(self):
         return {'port': self._app.port, 'ips': server.lan_ips(), 'platform': platform.system(), 'trackpad': self._app.helper_running()}
 

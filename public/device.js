@@ -1,5 +1,6 @@
 // iPad exam devices: X-ray machine and blood draw.
-import { XRAY_PARTS, US_PARTS, CT_PARTS, CASES, makeLabs, connectHosp, esc } from './hosp.js';
+import { XRAY_PARTS, US_PARTS, CT_PARTS, CASES, DEVICES, makeLabs, connectHosp, esc } from './hosp.js';
+import { runDevice } from './devices2.js';
 import { icon } from './icons.js';
 import { Ultrasound, CTVolume, CT_WINDOWS } from './imaging.js';
 import { XRay } from './xray.js';
@@ -13,7 +14,8 @@ const op = o => net.send({ t: 'hosp', ...o });
 
 // fullscreen guard
 let wantFs = false;
-document.addEventListener('pointerdown', () => { if (!isStandalone() && !wantFs) { wantFs = true; goFullscreen(); } }, { once: true });
+const DESKTOP = !!window.pywebview || /Macintosh|Windows|Linux/.test(navigator.userAgent) && !('ontouchend' in document);
+if (!DESKTOP) document.addEventListener('pointerdown', () => { if (!isStandalone() && !wantFs) { wantFs = true; goFullscreen(); } }, { once: true });
 $('fsBack').onclick = () => { goFullscreen(); $('fsReturn').classList.remove('show'); };
 onFullscreenChange(() => { if (wantFs && !isFullscreen()) $('fsReturn').classList.add('show'); });
 
@@ -24,35 +26,69 @@ $('back').onclick = () => {
   else location.href = '/';
 };
 
+const DEV_BLURB = {
+  ecg: 'Stick the 10 electrodes in the right places and record a 12-lead tracing.',
+  mon: 'Live monitor with pads, charge and shock, CPR rate and drugs for a resuscitation.',
+  steth: 'Hold the device on the chest and listen to the heart and lungs (headphones).',
+  gluc: 'Strip in, prick the finger, squeeze a drop, read the sugar.',
+  vent: 'Set volume, rate, PEEP, oxygen and anesthetic gas; watch pressures and alarms.',
+  pump: 'Scan, prime, program the rate from the order and run the drip.',
+  egd: 'Steer a camera down the throat into the stomach and duodenum.',
+  colon: 'Steer a camera around the large bowel to the caecum.',
+  eye: 'Look at the back of the eye and the optic disc.',
+  ear: 'Look down the ear canal at the ear drum.',
+  mri_head: 'T1, T2 and FLAIR scans. Metal check first, and the patient must keep still.',
+};
+const isDev = m => m in DEVICES || m === 'mri';
 function renderModes() {
   $('title').textContent = 'EXAM DEVICE'; $('sub').textContent = '';
   $('main').innerHTML = `<div class="modes">
     <button data-m="xray">${icon('xray', 34)}<b>X-ray machine</b><small>Lay the iPad over the body part and take the picture.</small></button>
     <button data-m="blood">${icon('blood', 34)}<b>Blood draw</b><small>Tourniquet, find the vein, fill the tubes, send to the lab.</small></button>
     <button data-m="us">${icon('us', 34)}<b>Ultrasound (B-scan)</b><small>Put on gel, slide the probe over the belly to find the problem, freeze and save pictures.</small></button>
-    <button data-m="ct">${icon('ct', 34)}<b>CT scanner</b><small>Patient lies still, the iPad goes on the body part, the scanner takes slices through the body.</small></button></div>`;
+    <button data-m="ct">${icon('ct', 34)}<b>CT scanner</b><small>Patient lies still, the iPad goes on the body part, the scanner takes slices through the body.</small></button>
+    ${Object.entries(DEVICES).filter(([k]) => !k.startsWith('mri_') || k === 'mri_head').map(([k, d]) => `<button data-m="${k.startsWith('mri_') ? 'mri' : k}">${icon(d.icon, 34)}<b>${k.startsWith('mri_') ? 'MRI scanner' : d.label}</b><small>${DEV_BLURB[k] || ''}</small></button>`).join('')}</div>`;
   $('main').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; renderWorklist(); });
 }
 function pending() {
   const out = [];
-  for (const p of H.patients) for (const o of p.orders) if (o.type === mode && (o.status === 'ordered' || o.status === 'in progress')) out.push({ p, o });
+  for (const p of H.patients) for (const o of p.orders) if ((o.type === mode || o.type === 'dev' && (o.part === mode || mode === 'mri' && o.part.startsWith('mri_'))) && (o.status === 'ordered' || o.status === 'in progress')) out.push({ p, o });
   return out;
 }
 function renderWorklist() {
   if (!mode) return renderModes();
-  const MN = { xray: ['X-RAY', 'X-ray'], blood: ['PHLEBOTOMY', 'blood test'], us: ['ULTRASOUND', 'ultrasound'], ct: ['CT', 'CT'] }[mode];
+  const MN = { xray: ['X-RAY', 'X-ray'], blood: ['PHLEBOTOMY', 'blood test'], us: ['ULTRASOUND', 'ultrasound'], ct: ['CT', 'CT'], mri: ['MRI', 'MRI'] }[mode] || [DEVICES[mode].label.toUpperCase(), DEVICES[mode].label];
   $('title').textContent = MN[0] + ' · WORKLIST';
   $('sub').textContent = '';
   const L = pending();
   $('main').innerHTML = `<div class="wl allow-scroll">${L.map(({ p, o }) => `<button class="wli" data-o="${o.id}">
-      <div class="big">${icon(mode === 'xray' ? (XRAY_PARTS[o.part] || {}).icon || 'xray' : mode === 'us' ? 'us' : mode === 'ct' ? 'ct' : 'blood', 30)}</div><h3>${esc(o.label)}</h3>
+      <div class="big">${icon(o.type === 'dev' ? (DEVICES[o.part] || {}).icon || 'dot' : mode === 'xray' ? (XRAY_PARTS[o.part] || {}).icon || 'xray' : mode === 'us' ? 'us' : mode === 'ct' ? 'ct' : 'blood', 30)}</div><h3>${esc(o.label)}</h3>
       <div>${esc(p.name)} <small>· ${esc(p.age)}${esc(p.sex)} · ${p.id}</small></div><small>${o.status}</small></button>`).join('')
     || `<div class="dvempty">No ${MN[1]} orders.<br><small>The doctor orders them from the workstation; they show up here automatically.</small></div>`}</div>`;
   $('main').querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
     const it = L.find(x => x.o.id === b.dataset.o);
     job = it; op({ op: 'status', oid: it.o.id, status: 'in progress' });
+    if (it.o.type === 'dev') return startDev(it);
     ({ xray: runXray, blood: runBlood, us: runUS, ct: runCT })[mode](it);
   });
+}
+
+// ======================= BEDSIDE DEVICES =======================
+function startDev(it) {
+  const cleans = [];
+  const exit = () => { cleans.splice(0).forEach(f => { try { f(); } catch (e) {} }); };
+  const env = {
+    main: $('main'),
+    head: (t, s) => { $('title').textContent = t; $('sub').textContent = s || ''; },
+    toast, cleanup: f => cleans.push(f),
+    done: result => {
+      exit(); op({ op: 'result', oid: it.o.id, result });
+      beep(1200, 0.08); job = null; toast('Sent to the doctor workstation'); $('back').onclick = back0; renderWorklist();
+    },
+  };
+  const back0 = $('back').onclick;
+  $('back').onclick = () => { exit(); $('back').onclick = back0; back0(); };
+  runDevice(it.o.part, it, env);
 }
 
 // ======================= X-RAY =======================
