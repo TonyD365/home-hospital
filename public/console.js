@@ -5,6 +5,8 @@ import { buildWorld, INSTR, INSTR_KEYS, pickKey, V, VA, segClosest, insideSolid,
 import { PROCEDURES, PROC } from './procedures.js';
 import { connect, goFullscreen, isFullscreen, beep } from './common.js';
 import { audioInit, orTick, orStop, sfx, toggleMute, isMuted } from './sound.js';
+import { createClinical } from './clinical.js';
+let clin = null;
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -77,6 +79,10 @@ const E = {
   arrested: () => G.cpb === 1,
   weaned: () => G.cpb === 2,
   sutured: () => !sut || (sut.every(v => v >= 3) && knot),
+  looked: () => (G.lookT || 0) >= 2,
+  irrigated: () => G.blood < 0.05 && (!clin || !clin.C.perforated || clin.C.irrigated >= 3),
+  lowPressureOk: () => !!clin && clin.C.lowIapT >= 4 && bleeds.length === 0,
+  bagged: () => G.specimenOut,
 };
 
 // ---------------- network ----------------
@@ -95,10 +101,10 @@ function onNet(m) {
     case 'install': nurseInstall(m.arm, m.type); break;
     case 'scopeOut': G.camOut = true; toast('Bedside: endoscope withdrawn'); break;
     case 'scopeIn': if (G.phase === 'setup') { if (G.su.i === 3) { G.camOut = false; G.su.i = 4; setupMsg(); } } else scopeIn(m.clean); break;
-    case 'suction': G.blood = Math.max(0, G.blood - 0.35); toast('Bedside: suction'); sfx.suction(); break;
+    case 'suction': if (clin) clin.C.irrigated++; G.blood = Math.max(0, G.blood - 0.35); toast('Bedside: suction'); sfx.suction(); break;
     case 'mesh': if (mesh && !mesh.in) { mesh.in = true; mesh.pos = VA(def.mesh.start); toast(`Bedside: ${def.mesh.label || 'mesh'} introduced through the assistant port`, 'good'); } break;
     case 'retrieve':
-      if (def.specimen && piv.free && G.step === def.steps.length - 1) { G.specimenOut = true; toast(`Bedside: ${def.pivot.name} retrieved in a bag`, 'good'); }
+      if (def.specimen && piv.free && (def.steps[G.step] || {}).bag) { G.specimenOut = true; toast(`Bedside: ${def.pivot.name} retrieved in a bag`, 'good'); }
       else toast('Bedside: specimen is not ready to retrieve yet', 'warn');
       break;
   }
@@ -355,7 +361,7 @@ function onClose(id) {
     toast(`${t.name} sealed and divided`, 'good'); return;
   }
   if (I.kind === 'suction') {
-    const before = G.blood; G.blood = Math.max(0, G.blood - 0.3); sfx.suction();
+    const before = G.blood; G.blood = Math.max(0, G.blood - 0.3); sfx.suction(); if (clin) clin.C.irrigated++;
     if (before > 0.02) toast('Suction: blood cleared', 'good'); else hint('Nothing to suction here');
     return;
   }
@@ -687,6 +693,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX') { leftArm = leftArm === '1' ? '3' : '1'; hand = 'L'; arms['1'].closed = arms['3'].closed = false; toast(`Left hand → Arm ${leftArm}`); beep(700, 0.05); }
   if (e.code === 'KeyR') openPicker(activeArm());
   if (e.code === 'KeyH') $('help').classList.toggle('show');
+  if (e.code === 'KeyT' && clin && G.started && !G.over) { clin.teamPanel(); unlockPointer(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -709,7 +716,7 @@ function step(dt) {
     if (G.fogOn && G.fog > 0.7 && !G.autoScope) { G.autoScope = 1; G.auto.push({ at: G.time + 3, f: () => (G.camOut = true) }, { at: G.time + 6, f: () => { scopeIn(true); G.autoScope = 0; } }); }
     { const st = def.steps[G.step]; if (st && st.cpb && !G.autoCpb) { G.autoCpb = 1; G.auto.push({ at: G.time + 3, f: () => { cpbAct(st.cpb); G.autoCpb = 0; } }); } }
     if (mesh && !mesh.in && G.step === def.steps.findIndex(s => s.t.startsWith('Nurse')) && !G.autoMesh) { G.autoMesh = 1; G.auto.push({ at: G.time + 3, f: () => onNet({ t: 'mesh' }) }); }
-    if (def.specimen && piv.free && G.step === def.steps.length - 1 && !G.autoRet) { G.autoRet = 1; G.auto.push({ at: G.time + 3, f: () => onNet({ t: 'retrieve' }) }); }
+    if (def.specimen && piv.free && (def.steps[G.step] || {}).bag && !G.autoRet) { G.autoRet = 1; G.auto.push({ at: G.time + 3, f: () => onNet({ t: 'retrieve' }) }); }
     if (G.blood > 0.5 && !G.autoSuck) { G.autoSuck = 1; G.auto.push({ at: G.time + 5, f: () => { onNet({ t: 'suction' }); G.autoSuck = 0; } }); }
   }
   // arms
@@ -787,9 +794,18 @@ function step(dt) {
   G.bloodLoss += br * dt * 10;
   G.blood = Math.min(1, G.blood + br * dt * 0.015);
   const onPump = def.cardiac && G.cpb === 1;
-  G.hr += ((onPump ? 0 : 74 + G.bloodLoss / 14 + Math.sin(G.time) * 2) - G.hr) * dt * (onPump ? 3 : 1);
-  G.bp += ((onPump ? 70 - G.bloodLoss / 30 : 122 - G.bloodLoss / 11) - G.bp) * dt;
-  G.bp = Math.max(G.bp, G.bloodLoss > 2500 ? 0 : 28);
+  if (clin && !onPump) clin.tick(dt, G, G.phase, G.su.insuff >= 1);
+  else {
+    G.hr += ((onPump ? 0 : 74 + G.bloodLoss / 14 + Math.sin(G.time) * 2) - G.hr) * dt * (onPump ? 3 : 1);
+    G.bp += ((onPump ? 70 - G.bloodLoss / 30 : 122 - G.bloodLoss / 11) - G.bp) * dt;
+    G.bp = Math.max(G.bp, G.bloodLoss > 2500 ? 0 : 28);
+  }
+  if (clin) for (const k of ['1', '2', '3']) if (arms[k].present && arms[k].status === 'ok') clin.trackArm(k, arms[k].tip, arms[k].energy, dt);
+  // "look at" steps: the camera must hold the target in the middle of the view
+  { const st = def.steps[G.step]; if (st && st.look && G.phase === 'surgery') {
+      const fwd = V(0, 0, -1).applyQuaternion(camera.quaternion), to = VA(st.look).sub(camera.position);
+      if (fwd.angleTo(to) < 0.22 && to.length() < 9 && G.fog < 0.5) G.lookT = (G.lookT || 0) + dt; else G.lookT = Math.max(0, (G.lookT || 0) - dt * 0.5);
+    } }
   checkSetupDone();
   if (G.phase === 'setup') return;
   proKnotTick();
@@ -798,7 +814,7 @@ function step(dt) {
   if (!G.fogOn) { G.fogTimer -= dt; if (G.fogTimer <= 0) { G.fogOn = true; toast('Lens is fogging — ask the bedside nurse to clean the scope', 'warn'); msgOut('Surgeon: the scope is fogged, please clean the lens', 'warn'); } }
   else G.fog = Math.min(0.9, G.fog + dt * 0.12);
   // steps
-  while (G.step < def.steps.length && def.steps[G.step].done(E)) { G.step++; beep(1046, 0.12); renderSteps(); if (G.step < def.steps.length) msgOut(`Next step: ${def.steps[G.step].t}`, 'info'); }
+  while (G.step < def.steps.length && def.steps[G.step].done(E)) { if (clin) clin.C.log.push({ t: clin.C.t, text: `Done: ${def.steps[G.step].t}`, kind: 'good' }); G.step++; G.lookT = 0; beep(1046, 0.12); renderSteps(); if (G.step < def.steps.length) msgOut(`Next step: ${def.steps[G.step].t}`, 'info'); }
   if (G.step >= def.steps.length) startClosing();
   else if (G.bloodLoss > 1800) finish(false, 'Hemorrhagic shock — estimated blood loss over 1.8 L');
 }
@@ -884,8 +900,10 @@ function hud() {
   $('pCut').classList.toggle('fire', arms[act].energy === 'cut'); $('pCoag').classList.toggle('fire', arms[act].energy === 'coag');
   const mm = String(Math.floor(G.time / 60)).padStart(2, '0'), ss = String(Math.floor(G.time % 60)).padStart(2, '0');
   $('clock').textContent = `${mm}:${ss}`;
+  if (clin) { const c = clin.C; $('vSp').textContent = Math.round(c.spo2); $('vCO2').textContent = Math.round(c.etco2); $('vIAP').textContent = Math.round(c.iap);
+    $('vCO2').parentElement.classList.toggle('alarm', c.etco2 > 50); $('vSp').parentElement.classList.toggle('alarm', c.spo2 < 92); $('vBP').parentElement.classList.toggle('alarm', c.sbp < 90); }
   $('vHR').textContent = def.cardiac && G.cpb === 1 ? 'CPB' : Math.round(G.hr); $('vBP').textContent = `${Math.round(G.bp)}/${Math.round(G.bp * 0.62)}`; $('vEBL').textContent = Math.round(G.bloodLoss);
-  $('vHR').parentElement.classList.toggle('alarm', G.hr > 110 && G.cpb !== 1);
+  $('vHR').parentElement.classList.toggle('alarm', (G.hr > 110 || G.hr < 45) && G.cpb !== 1);
   $('nurse').textContent = peers.bedside ? `BEDSIDE CONNECTED (${peers.bedside})` : 'NO BEDSIDE — AUTO NURSE';
   $('nurse').className = peers.bedside ? 'ok' : 'warn';
   $('camInfo').classList.toggle('contact', G.time - (G.contact || -9) < 0.3);
@@ -917,6 +935,7 @@ function toast(text, kind = '') {
 
 function finish(ok, why) {
   if (G.over) return;
+  if (ok && clin && !G.signedOut) { G.signedOut = true; G.over = true; unlockPointer(); clin.signOut(() => { G.over = false; finish(true, why); }); return; }
   G.over = true; orStop(); ok ? sfx.done() : sfx.fail(); unlockPointer();
   const timePen = Math.max(0, (G.surgEnd || G.time) - G.setupT - 240) * 0.8;
   const score = Math.max(0, Math.round(1000 - timePen - G.penalty - G.bloodLoss * 0.3 - G.wrong * 40));
@@ -928,6 +947,7 @@ function finish(ok, why) {
    <tr><td>Estimated blood loss</td><td>${Math.round(G.bloodLoss)} ml</td></tr>
    <tr><td>Instrument exchanges</td><td>${G.swaps}${G.wrong ? ` (${G.wrong} wrong)` : ''}</td></tr>
    <tr><td>Complications</td><td>${G.comp.length ? G.comp.map(c => `<div class="bad">${c}</div>`).join('') : '<span class="good">None</span>'}</td></tr></table>`;
+  if (clin) $('endBody').innerHTML = clin.report(G, ok, why, G.step);
   $('end').classList.add('show');
   if (booking) {
     const note = `${def.name} — ${ok ? 'completed' : 'ABORTED'}${why ? ' (' + why + ')' : ''}\nOperative time: ${Math.floor(G.time / 60)} min ${Math.round(G.time % 60)} s\nEstimated blood loss: ${Math.round(G.bloodLoss)} ml\nInstrument exchanges: ${G.swaps}\nSteps: ${def.steps.slice(0, G.step).map(s => s.t).join('; ')}\nComplications: ${G.comp.length ? G.comp.join('; ') : 'none'}\nSurgeon grade: ${grade} (${score} pts)`;
@@ -960,6 +980,12 @@ function renderBookings() {
 function start(id) {
   if (!booking || booking.o.part !== id) booking = booking && booking.o.part === id ? booking : null;
   reset(id);
+  $('start').classList.remove('show');
+  clin = createClinical({ def, patient: booking && booking.p, toast, msgOut, beep, onAbort: (why) => finish(false, why) });
+  if (clin.C.perforated) G.blood = 0.35;
+  clin.preop(() => begin(id));
+}
+function begin(id) {
   G.started = true;
   audioInit();
   G.pro = $('optPro').checked;
@@ -978,3 +1004,4 @@ $('again').onclick = () => { $('end').classList.remove('show'); $('start').class
 $('fsBtn').onclick = () => goFullscreen();
 reset('appendectomy');
 menu();
+$('teamBtn').onclick = () => clin && G.started && !G.over && clin.teamPanel();

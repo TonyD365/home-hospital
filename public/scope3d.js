@@ -191,9 +191,16 @@ export function runScope3D({ p, o }, env, kind, lesion) {
 
   // biopsy forceps from the working channel (5 o'clock)
   const fx = new THREE.Group();
-  const fShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * K, 0.07 * K, 3 * K, 10), new THREE.MeshStandardMaterial({ color: 0x2a6bd0, roughness: 0.4 }));
-  const fCup = new THREE.Mesh(new THREE.SphereGeometry(0.14 * K, 12, 8), new THREE.MeshStandardMaterial({ color: 0xcfd3d6, metalness: 0.9, roughness: 0.25 }));
-  fShaft.rotation.x = Math.PI / 2; fShaft.position.z = -1.5 * K; fCup.position.z = -3 * K; fx.add(fShaft, fCup); fx.position.set(0.28 * K, -0.28 * K, 0); fx.visible = false; cam.add(fx);
+  // one continuous instrument: coiled sheath + metal clevis + two cup jaws, coming out of the channel
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd2d6d9, metalness: 0.95, roughness: 0.22 });
+  const sheathGeo = new THREE.CylinderGeometry(0.075 * K, 0.075 * K, 1, 14, 1, true); sheathGeo.translate(0, -0.5, 0); sheathGeo.rotateX(-Math.PI / 2); // grows along -z from 0
+  const fShaft = new THREE.Mesh(sheathGeo, new THREE.MeshStandardMaterial({ color: 0xe8ecef, metalness: 0.3, roughness: 0.35 }));
+  const clevis = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * K, 0.08 * K, 0.22 * K, 14), steel); clevis.rotation.x = Math.PI / 2;
+  const jawGeo = new THREE.SphereGeometry(0.09 * K, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2); jawGeo.scale(1, 1, 1.9);
+  const jA = new THREE.Mesh(jawGeo, steel), jB = new THREE.Mesh(jawGeo, steel);
+  const head = new THREE.Group(); head.add(clevis, jA, jB); jA.rotation.x = -Math.PI / 2; jB.rotation.x = Math.PI / 2; jA.position.z = jB.position.z = -0.2 * K;
+  fx.add(fShaft, head); fx.position.set(0.3 * K, -0.3 * K, -0.02 * K); fx.rotation.set(0.06, -0.06, 0); fx.visible = false; cam.add(fx);
+  const setForceps = (ext, open) => { fShaft.scale.set(1, 1, Math.max(0.001, ext) * K); head.position.z = -ext * K - 0.1 * K; jA.rotation.z = open * 0.7; jB.rotation.z = -open * 0.7; jA.position.y = open * 0.05 * K; jB.position.y = -open * 0.05 * K; };
 
   // fisheye pass: render square, re-project into the round endoscope image
   const rt = new THREE.WebGLRenderTarget(1024, 1024, { samples: 4 });
@@ -207,7 +214,7 @@ export function runScope3D({ p, o }, env, kind, lesion) {
         vec2 q = r>0.0001 ? p/r*rr : p; vec3 c=texture2D(t, q*0.5+0.5).rgb;
         c=pow(c, vec3(1./2.2)); c*=smoothstep(0.985,0.88,r)*0.35+0.65;
         c=mix(c, vec3(0.75,0.12,0.08)+c*0.25, red);
-        c=mix(c, c*0.8+vec3(0.18,0.2,0.22), wash*(0.5+0.5*sin(p.y*40.+p.x*13.)));
+        float drop = smoothstep(0.35,0.,length(fract(p*vec2(3.1,2.3)+vec2(0.31,0.17)*floor(p.yx*2.))-0.5)); c=mix(c, c*0.85+vec3(0.12,0.14,0.16), wash*(0.35+0.4*drop));
         gl_FragColor=vec4(c,1.); }`,
     depthTest: false,
   }));
@@ -349,7 +356,8 @@ export function runScope3D({ p, o }, env, kind, lesion) {
     const contact = pose();
     S.red = clamp(Math.max(S.red - dt * 1.8, contact * 0.9), 0, 1);
     S.max = Math.max(S.max, S.tip); S.pain = S.loop > (kind === 'colon' ? 18 : 8) ? 1 : 0;
-    if (bxT > 0) { bxT -= dt; const k = bxT > 0.8 ? (1.6 - bxT) / 0.8 : bxT / 0.8; fx.position.z = -k * 1.2 * K; fx.visible = bxT > 0; }
+    if (bxT > 0) { bxT -= dt; const u = 1.6 - bxT; const ext = u < 0.5 ? u / 0.5 * 1.6 : u < 1.1 ? 1.6 : Math.max(0, (1.6 - u) / 0.5 * 1.6);
+      setForceps(ext, u > 0.45 && u < 0.85 ? 1 : 0); fx.visible = bxT > 0; }
     // lesion in view?
     inView = false;
     if (lesMesh) { lesProj.copy(lesMesh.position).project(cam); const d = cam.position.distanceTo(lesMesh.position) / K; inView = lesProj.z < 1 && Math.hypot(lesProj.x, lesProj.y) < 0.5 && d < 7 && S.red < 0.4; }
