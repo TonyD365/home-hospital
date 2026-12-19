@@ -785,6 +785,7 @@ function step(dt) {
   const onPump = def.cardiac && G.cpb === 1;
   G.hr += ((onPump ? 0 : 74 + G.bloodLoss / 14 + Math.sin(G.time) * 2) - G.hr) * dt * (onPump ? 3 : 1);
   G.bp += ((onPump ? 70 - G.bloodLoss / 30 : 122 - G.bloodLoss / 11) - G.bp) * dt;
+  G.bp = Math.max(G.bp, G.bloodLoss > 2500 ? 0 : 28);
   checkSetupDone();
   if (G.phase === 'setup') return;
   proKnotTick();
@@ -881,7 +882,7 @@ function hud() {
   $('clock').textContent = `${mm}:${ss}`;
   $('vHR').textContent = def.cardiac && G.cpb === 1 ? 'CPB' : Math.round(G.hr); $('vBP').textContent = `${Math.round(G.bp)}/${Math.round(G.bp * 0.62)}`; $('vEBL').textContent = Math.round(G.bloodLoss);
   $('vHR').parentElement.classList.toggle('alarm', G.hr > 110 && G.cpb !== 1);
-  $('nurse').textContent = peers.bedside ? `BEDSIDE iPAD CONNECTED (${peers.bedside})` : 'NO iPAD — AUTO NURSE';
+  $('nurse').textContent = peers.bedside ? `BEDSIDE CONNECTED (${peers.bedside})` : 'NO BEDSIDE — AUTO NURSE';
   $('nurse').className = peers.bedside ? 'ok' : 'warn';
   $('camInfo').classList.toggle('contact', G.time - (G.contact || -9) < 0.3);
   $('camInfo').textContent = G.time - (G.contact || -9) < 0.3 ? 'TISSUE CONTACT' : keys.KeyC ? 'CAMERA CONTROL' : keys.Space ? 'CLUTCH' : 'SCOPE 30° · MOTION SCALING 3:1';

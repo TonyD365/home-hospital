@@ -53,7 +53,7 @@ const ZH = {
   'Beginner mode — highlight what to work on': '新手模式：高亮要处理的部位', 'Controls': '操作方式',
   'Trackpad split: left half = left hand, right half = right hand': '触控板分区：左半边控制左手，右半边控制右手', 'Classic: mouse + Tab to switch hands': '经典：鼠标 + Tab 换手',
   'Booked by the doctor': '医生预约的手术', 'Back to procedures': '返回手术列表', 'Operative time': '手术时间', 'Estimated blood loss': '估计出血量', 'Instrument exchanges': '更换器械次数', 'Complications': '并发症', 'None': '无',
-  'ENDOSCOPE NOT INSERTED': '内窥镜未插入', 'Waiting for the bedside nurse': '等待床旁护士', 'NO iPAD — AUTO NURSE': '没有 iPad，自动护士',
+  'ENDOSCOPE NOT INSERTED': '内窥镜未插入', 'Waiting for the bedside nurse': '等待床旁护士', 'NO BEDSIDE — AUTO NURSE': '没有床边端，自动护士', 'No bedside connected? An auto-nurse fills in.': '没有连接床边端时，由自动护士代替。',
   'Appendectomy': '阑尾切除术', 'Inguinal Hernia Repair': '腹股沟疝修补术', 'Cholecystectomy': '胆囊切除术', 'Acute appendicitis ': '急性阑尾炎', 'Robotic TAPP with mesh': '机器人 TAPP 补片修补', 'Symptomatic gallstones': '有症状的胆结石',
   'Beginner': '入门', 'Intermediate': '中等',
   'Skin prep with antiseptic': '皮肤消毒', 'Camera port at the navel': '肚脐处放镜头套管', 'Insufflate CO₂ to 15 mmHg': '充入二氧化碳到 15 mmHg', 'Insert the endoscope': '插入内窥镜',

@@ -405,7 +405,14 @@ export function buildWorld(scene, def, opts = {}) {
       sp.material.rotation += u.rot * dt; sp.scale.setScalar(u.s0 + k * 2.6); sp.material.opacity = Math.min(1, u.age * 4) * (1 - k) * 0.85;
     }
   };
-  const bloodPool = mk(sphere, new THREE.MeshPhysicalMaterial({ color: 0x3a0003, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 }));
+  // irregular blood puddle: a squashed sphere with lumpy edges
+  const blobGeo = new THREE.SphereGeometry(1, 28, 14);
+  { const P = blobGeo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const a = Math.atan2(v.z, v.x);
+      const r = 1 + 0.22 * Math.sin(a * 3 + 1.3) + 0.14 * Math.sin(a * 5 + 0.4) + 0.08 * Math.sin(a * 9);
+      P.setXYZ(i, v.x * r, v.y, v.z * r); }
+    blobGeo.computeVertexNormals(); }
+  const bloodPool = mk(blobGeo, new THREE.MeshPhysicalMaterial({ color: 0x3a0003, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 }));
   bloodPool.position.fromArray(def.poolAt || [0, -1.6, -1]);
   const scopeMat = new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.5, roughness: 0.4 });
   const scope = mk(new THREE.CylinderGeometry(0.42, 0.42, 1, 18), scopeMat);
@@ -442,27 +449,37 @@ export function buildWorld(scene, def, opts = {}) {
     const drape = new THREE.Shape();
     drape.moveTo(-80, 80); drape.lineTo(80, 80); drape.lineTo(80, -80); drape.lineTo(-80, -80);
     const dh = new THREE.Path(); dh.moveTo(-14, 19); dh.lineTo(-14, -21); dh.lineTo(14, -21); dh.lineTo(14, 19); dh.lineTo(-14, 19); drape.holes.push(dh);
-    const dr = mk(new THREE.ShapeGeometry(drape), new THREE.MeshStandardMaterial({ color: 0x2f7f8f, roughness: 0.9 }));
+    const drapeGeo = new THREE.ShapeGeometry(drape, 12);
+    const dc = document.createElement('canvas'); dc.width = dc.height = 256; const dg = dc.getContext('2d');
+    dg.fillStyle = '#3f6f97'; dg.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 256; i += 2) { dg.fillStyle = `rgba(255,255,255,${0.03 + Math.random() * 0.03})`; dg.fillRect(i, 0, 1, 256); dg.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.03})`; dg.fillRect(0, i, 256, 1); }
+    const dTex = new THREE.CanvasTexture(dc); dTex.wrapS = dTex.wrapT = THREE.RepeatWrapping; dTex.repeat.set(10, 10); dTex.colorSpace = THREE.SRGBColorSpace;
+    const dr = mk(drapeGeo, new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
     dr.rotation.x = -Math.PI / 2; dr.position.y = 9.5;
-    const rim = mk(new THREE.TorusGeometry(wr, 0.35, 10, 60), new THREE.MeshStandardMaterial({ color: 0x7a1e1e, roughness: 0.6 }));
+    const rim = mk(new THREE.TorusGeometry(wr, 0.16, 10, 80), new THREE.MeshStandardMaterial({ color: 0x8c4a3c, roughness: 0.5 }));
     rim.rotation.x = Math.PI / 2; rim.position.set(wx, 9.3, wz);
-    const white = new THREE.MeshStandardMaterial({ color: 0xe8ebee, roughness: 0.45, metalness: 0.1 });
-    const grey = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.4, metalness: 0.6 });
-    const box = new THREE.BoxGeometry(1, 1, 1);
+    const white = new THREE.MeshPhysicalMaterial({ color: 0xeef0ee, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3 });
+    const grey = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.3, metalness: 0.8 });
+    const sleeve = new THREE.MeshPhysicalMaterial({ color: 0xdfe8ee, roughness: 0.15, transmission: 0.6, transparent: true, opacity: 0.55, thickness: 0.2, clearcoat: 1 });
+    const jointMat = new THREE.MeshStandardMaterial({ color: 0x2b3033, roughness: 0.45, metalness: 0.4 });
+    const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
+    const box = cyl;
     for (const id of ['1', '2', '3', 'cam']) {
       const port = VA(def.ports[id]);
       const cannula = mk(new THREE.CylinderGeometry(0.5, 0.5, 1, 16), grey);
       const carriage = mk(box, white); carriage.scale.set(1.5, 1, 1.5);
-      const link = mk(box, white); link.scale.set(1.2, 1, 1.2);
-      const label = labelSprite(id === 'cam' ? 'CAM' : id, id === 'cam' ? '#9fd8ff' : '#fff');
+      const link = mk(cyl, sleeve); link.scale.set(1.2, 1, 1.2); link.userData.noShadow = true;
+      const j0 = mk(new THREE.SphereGeometry(0.62, 24, 16), jointMat), j1 = mk(new THREE.SphereGeometry(0.5, 24, 16), jointMat);
+      const ring = mk(new THREE.TorusGeometry(0.82, 0.12, 8, 32), new THREE.MeshStandardMaterial({ color: { 1: 0x3a7bd5, 2: 0xd9a21b, 3: 0x3aa36a, cam: 0xdfe3e6 }[id], roughness: 0.4 }));
+      const label = labelSprite(id === 'cam' ? '◉' : id, '#1f2a2b', 'rgba(238,240,236,.92)'); label.scale.set(1.5, 0.75, 1);
       root.add(label);
       const boom = V(port.x * 1.25, 34, port.z * 0.5 + 10);
-      cart[id] = { port, cannula, carriage, link, label, boom };
+      cart[id] = { port, cannula, carriage, link, label, boom, j0, j1, ring };
     }
   }
   const updateCart = s => {
     const su = s.setup || { ports: { 1: 1, 2: 1, 3: 1, cam: 1 }, insuff: 1, docked: 1, prep: 1 };
-    bs.skinMat.color.set(su.prep ? 0xc88a4a : 0xffffff);
+    bs.skinMat.color.set(su.prep ? 0xb07446 : 0xffffff);
     bs.cover.visible = su.insuff < 1;
     const blink = 0.5 + 0.5 * Math.sin(performance.now() / 180);
     for (const id in cart) {
@@ -475,7 +492,7 @@ export function buildWorld(scene, def, opts = {}) {
       M.cut.visible = closing ? out && !sewn : made;
       M.stitch.visible = !!sewn && !su.dress; M.dress.visible = !!su.dress;
       C.cannula.visible = made && !out;
-      C.carriage.visible = C.link.visible = C.label.visible = !!su.docked;
+      C.carriage.visible = C.link.visible = C.label.visible = C.j0.visible = C.j1.visible = C.ring.visible = !!su.docked;
       const tip = id === 'cam' ? VA(s.cam.pos) : VA(s.arms[id].tip);
       const dir = C.port.clone().sub(tip).normalize();
       setSeg(C.cannula, C.port.clone().addScaledVector(dir, -0.6), C.port.clone().addScaledVector(dir, 1.6));
@@ -483,7 +500,9 @@ export function buildWorld(scene, def, opts = {}) {
       const c0 = C.port.clone().addScaledVector(dir, 5), c1 = C.port.clone().addScaledVector(dir, 12);
       setSeg(C.carriage, c0, c1); C.carriage.scale.x = C.carriage.scale.z = 1.5;
       setSeg(C.link, c1, C.boom); C.link.scale.x = C.link.scale.z = 1.2;
-      C.label.position.copy(c1).add(V(0, 2.5, 0));
+      C.j0.position.copy(c1); C.j1.position.copy(C.boom);
+      C.ring.position.copy(c0).addScaledVector(dir, 1.2); C.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      C.label.position.copy(c1).add(V(0, 1.8, 0));
       const st = id === 'cam' ? (s.cam.out ? 'out' : 'ok') : s.arms[id].status;
       C.label.material.opacity = st === 'ok' ? 1 : 0.5 + 0.5 * Math.sin(performance.now() / 150);
     }
@@ -556,14 +575,14 @@ export function buildWorld(scene, def, opts = {}) {
       m.scale.y = (T.def.r * 2 + 0.35) / 0.95;
     });
     // bleeds
-    while (bleedPool.length < s.bleeds.length) bleedPool.push(mk(sphere, bleedMat));
+    while (bleedPool.length < s.bleeds.length) bleedPool.push(mk(blobGeo, bleedMat));
     const now = performance.now() / 1000;
     bleedPool.forEach((m, i) => {
       const b = s.bleeds[i]; m.visible = !!b; if (!b) return;
       m.position.fromArray(b.p);
       const pulse = Math.pow(Math.max(0, Math.sin(now * 7.5 + i)), 3); // arterial spurt with each heartbeat
       const k = (0.22 + b.r * 0.5) * (1 + 0.22 * pulse);
-      m.scale.set(k, k * 0.55, k);
+      m.scale.set(k * 1.9, k * 0.16, k * 1.6); m.rotation.y = i * 1.7;
     });
     bloodPool.visible = s.blood > 0.02;
     bloodPool.scale.set(1 + s.blood * 6, 0.12 + s.blood * 0.3, 1 + s.blood * 5);
