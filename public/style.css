@@ -386,3 +386,34 @@ html[lang|=zh] #reqs:empty::after,body.zh #reqs:empty::after{content:"医生暂�
 #lookTgt{display:none;position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:2px solid #f2c94c;border-radius:50%;pointer-events:none;z-index:6;animation:lkp 1.2s ease-in-out infinite}
 #lookTgt.edge{border:none;border-radius:0;width:0;height:0;margin:-14px 0 0 -14px;border-left:28px solid #f2c94c;border-top:14px solid transparent;border-bottom:14px solid transparent;transform:rotate(var(--rot));animation:none}
 @keyframes lkp{50%{transform:scale(1.25);opacity:.6}}
+.kdBtn{margin-top:8px;padding:6px 10px;border-radius:6px;border:1px solid #f2c94c;background:rgba(242,201,76,.12);color:#f2c94c;font:inherit;font-size:12.5px;cursor:pointer}
+#knotDemo{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:grid;place-items:center}
+#knotDemo .kd-card{background:#202427;color:#e9eef0;border-radius:12px;padding:20px 22px;max-width:900px;width:92vw}
+#knotDemo h3{margin:0 0 12px;font-size:18px}
+#knotDemo .kd-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#knotDemo figure{margin:0}#knotDemo canvas{width:100%;height:auto;border-radius:8px;display:block}
+#knotDemo figcaption{font-size:12px;color:#9aa4a8;margin-top:4px}
+#knotDemo .kd-cap{font-size:16px;font-weight:600;color:#f2c94c;margin:12px 0 6px}
+#knotDemo .kd-steps{margin:0 0 14px;padding-left:20px;font-size:13.5px;line-height:1.5;color:#9aa4a8}
+#knotDemo .kd-steps li.on{color:#fff}
+#knotDemo button#kdClose{padding:8px 18px;border-radius:7px;border:0;background:#e9eef0;color:#15181a;font:inherit;font-weight:600;cursor:pointer}
+/* demo */
+.demoBtn{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:5px;border:1px solid #f2c94c;color:#f2c94c;font-size:12px;font-weight:600;background:rgba(242,201,76,.08)}
+.demoBtn:hover{background:rgba(242,201,76,.2)}
+#demoCap{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);max-width:70%;display:flex;gap:12px;align-items:center;background:rgba(10,12,14,.82);border:1px solid #3a3f44;border-radius:8px;padding:10px 14px;z-index:8;color:#fff;font-size:15px;line-height:1.4}
+#demoCap em{font-style:normal;font-weight:700;font-size:11px;color:#111;background:#f2c94c;border-radius:3px;padding:2px 6px}
+#demoCap button{margin-left:6px;flex:none;background:transparent;color:#aab;border:1px solid #556;border-radius:5px;padding:4px 8px;font:inherit;font-size:12px;cursor:pointer}
+#tpMap.demo{width:240px;height:150px;opacity:1}
+#tpMap.demo i{position:relative;overflow:hidden;font-size:10px}
+#tpMap i b{position:absolute;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 4px rgba(255,255,255,.25);transition:left .12s linear,top .12s linear}
+#tpMap i b.press{background:#ffd34d;box-shadow:0 0 0 7px rgba(255,211,77,.45)}
+.pd.on{background:var(--hud);color:#111}
+.demoNote{background:#f2c94c;color:#111;font-weight:600;padding:8px 14px;border-radius:6px;margin-bottom:10px}
+/* tall menus scroll instead of being cut off at the top and bottom */
+.overlay{overflow-y:auto;align-items:safe center;padding:24px 0;box-sizing:border-box}
+.overlay>.card{margin:auto}
+/* demo fingers: dark fingertip with a bright ring, on a dim zone, so they read clearly */
+#tpMap.demo i.on{background:rgba(60,70,78,.92);color:#fff}
+#tpMap.demo .q.on{background:rgba(110,92,20,.92)}#tpMap.demo .e.on{background:rgba(30,60,120,.92)}
+#tpMap i b{width:26px;height:26px;background:radial-gradient(circle at 40% 35%,#f4c9a8,#c98d6a 70%);border:2px solid #fff;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 3px 8px rgba(0,0,0,.6);z-index:2}
+#tpMap i b.press{border-color:#ffd34d;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 0 0 10px rgba(255,211,77,.55)}

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld, INSTR, INSTR_KEYS, VA } from './scene.js';
 import { PROC } from './procedures.js';
+import { createCode } from './codeblue.js';
 import { connect, goFullscreen, isFullscreen, isStandalone, onFullscreenChange, lockGestures, beep } from './common.js';
 
 const $ = id => document.getElementById(id);
@@ -41,6 +42,11 @@ function onNet(m) {
     if (m.proc !== procId) setProc(m.proc);
   }
   else if (m.t === 'request') { log(`Surgeon requests ${INSTR[m.type].short} on Arm ${m.arm}`, 'warn'); selTool = m.type; renderTray(); alarm(); }
+  else if (m.t === 'code') {
+    if (document.getElementById('codeBlue')) return;
+    alarm(); log(`CODE BLUE: ${m.why}`, 'bad');
+    createCode({ cause: m.cause, robotic: m.robotic, lap: m.lap, role: 'nurse', beep, send: x => net.send(x), onEnd: r => { net.send({ t: 'codeEnd', ...r }); log(r.rosc ? 'ROSC — back to the operation' : 'Resuscitation stopped', r.rosc ? 'good' : 'bad'); } });
+  }
   else if (m.t === 'msg') { log(m.text, m.kind); if (m.kind === 'bad' || m.kind === 'warn') alarm(); }
 }
 function setProc(id) {

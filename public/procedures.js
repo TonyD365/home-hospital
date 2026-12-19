@@ -69,7 +69,7 @@ export const PROCEDURES = [
       { name: 'wall', c: [0, 2, -6.5], r: [14, 9, 2], tex: 'wall2', injury: 'Abdominal wall muscle injury', bleed: 0.25, pen: 60 },
     ],
     defect: { c: [1.5, 1.8, -4.47], n: [0, 0, 1], r: 1.15 },
-    pivot: { N: [1.5, 1.8, -2.4], F: [1.5, 1.8, -5.2], r: 0.85, tex: 'bowel', name: 'herniated bowel', lift: 2.0, maxAng: 2.8 },
+    pivot: { N: [1.5, 1.8, -2.4], F: [1.5, 1.8, -5.2], r: 0.85, tex: 'bowel', name: 'herniated bowel', lift: 2.0, maxAng: 2.8, loop: true },
     dissect: [
       ...[-0.8, 0.2, 1.2, 2.2, 3.2, 4.0].map((x, i) => ({ g: 'flap', p: [x, 3.6 + Math.sin(i / 5 * Math.PI) * 0.4, -4.35], r: 0.42, s: [0.55, 0.3, 0.2], tex: 'peri', req: E => E.pivotFree(), why: 'Reduce the herniated bowel first' })),
       // peritoneal sac stuck to the cord structures: peel it back (parietalisation)
@@ -80,7 +80,7 @@ export const PROCEDURES = [
       { id: 'iliac', name: 'external iliac vessels', a: [-5, -0.4, -4.1], b: [6, -0.8, -4.1], r: 0.38, tex: 'vein', artery: true, danger: 'External iliac vessel injury ("triangle of doom")', pen: 700, bleed: 2.0 },
       { id: 'vas', name: 'vas deferens', a: [1.3, 0.5, -4.3], b: [-3.5, -0.2, -4.2], r: 0.14, tex: 'vas', danger: 'Vas deferens injury', pen: 300 },
     ],
-    mesh: { size: [5, 3.4], start: [-1.5, 5, 0] },
+    mesh: { size: [5, 3.4], start: [0.6, 0.8, -2.4] },
     tacks: [[-0.6, 0.5, -4.35], [3.6, 0.5, -4.35], [-0.6, 3.1, -4.35], [3.6, 3.1, -4.35]],
     sutures: { name: 'flap closure', pts: [[-0.4, 4.1, -4.15], [0.6, 4.3, -4.15], [1.6, 4.4, -4.15], [2.6, 4.3, -4.15], [3.6, 4.1, -4.15]] },
     freeWhen: E => E.retracted(),

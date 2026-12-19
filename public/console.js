@@ -6,6 +6,8 @@ import { PROCEDURES, PROC } from './procedures.js';
 import { connect, goFullscreen, isFullscreen, beep, toggleFullscreen } from './common.js';
 import { audioInit, orTick, orStop, sfx, toggleMute, isMuted } from './sound.js';
 import { createClinical } from './clinical.js';
+import { showKnotDemo } from './knotdemo.js';
+import { createCode } from './codeblue.js';
 let clin = null;
 
 const $ = id => document.getElementById(id);
@@ -95,6 +97,9 @@ function onNet(m) {
   const a = arms[m.arm];
   if (m.t === 'setup') { setupAct(m); return; }
   switch (m.t) {
+    case 'codeState': codeWait(m); break;
+    case 'codeLog': if (G.code) { G.code.lines.push(m.text); codeWait(); } break;
+    case 'codeEnd': codeEnd(m); break;
     case 'remove': nurseRemove(m.arm); break;
     case 'close': closeAct(m); break;
     case 'cpb': cpbAct(m.act); break;
@@ -311,8 +316,10 @@ function proKnotTap(id, p) {
   if (kn.wraps < 2) { hint('Knot: circle the Needle Driver tip twice around the other instrument tip to wrap the thread'); return true; }
   return false;
 }
+document.addEventListener('click', e => { if (e.target.closest('[data-kd]')) showKnotDemo(); });
 function proKnotTick() {
   if (!G.pro || !sut || knot || sut.some(v => v < 3)) return;
+  if (G.beginner && !G.kdShown && !D.on) { G.kdShown = true; showKnotDemo(); }
   const kn = G.knotP, drv = ['1', '2', '3'].find(k => arms[k].present && INSTR[arms[k].type].kind === 'needle');
   const oth = drv === '2' ? leftArm : '2';
   if (!drv || !arms[oth].present) return;
@@ -458,7 +465,7 @@ function applyEnergy(a, e, dt) {
 
 // ---------------- input ----------------
 const activeArm = () => (hand === 'M' ? '3' : hand === 'L' ? leftArm : '2');
-const playing = () => G && G.started && !G.over && !picker && G.phase === 'surgery';
+const playing = () => G && G.started && !G.over && !picker && G.phase === 'surgery' && !D.on;
 let ctrl = 'split';
 // ---- Mac trackpad helper: real finger positions on the pad ----
 const tpF = new Map(); // finger id -> {x, y, hand, size}
@@ -476,6 +483,7 @@ function tpPedals(now) {
 }
 function onTrackpad(list) {
   tpSeen = performance.now();
+  if (D.on) return;
   if (!playing() || ctrl !== 'trackpad') { tpF.clear(); for (const [id, x, y, sz] of list) tpF.set(id, { x, y, hand: tpZone(x, y), size: sz }); if (tpPedal.Q || tpPedal.E) tpPedals(new Map()); return; }
   const now = new Map();
   for (const [id, x, y, sz] of list) {
@@ -552,7 +560,7 @@ function tpSqueeze(id) {
   const was = a.closed || a.lock; a.lock = !a.lock;
   if (a.lock && !was) {
     onClose(id);
-    if (!(grasp && grasp.arm === id)) { hint('Missed — move closer until it says IN REACH'); setTimeout(() => { a.lock = false; }, 250); }
+    if (!(grasp && grasp.arm === id)) { hint('Missed — move closer until it says IN REACH'); setTimeout(() => { if (!(grasp && grasp.arm === id)) a.lock = false; }, 250); }
   }
   beep(a.lock ? 900 : 600, 0.04);
 }
@@ -608,6 +616,7 @@ function onMove(e, ndx, ndy) {
   moveTip(id, r.multiplyScalar(dx * s).addScaledVector(u, -dy * s));
 }
 document.addEventListener('wheel', e => {
+  if (e.target.closest && e.target.closest('.overlay, #knotDemo, #team, .preop')) return;   // menus and sheets scroll normally
   e.preventDefault();
   if (!playing() || ctrl === 'trackpad') return;
   if (keys.KeyC) { cam.ins = clamp(cam.ins - e.deltaY * 0.004, 0.5, 8); return; }
@@ -725,7 +734,7 @@ function step(dt) {
   for (let i = G.auto.length - 1; i >= 0; i--) if (G.time >= G.auto[i].at) { const f = G.auto[i].f; G.auto.splice(i, 1); f(); }
   if (!peers.bedside) {
     if (G.fogOn && G.fog > 0.7 && !G.autoScope) { G.autoScope = 1; G.auto.push({ at: G.time + 3, f: () => (G.camOut = true) }, { at: G.time + 6, f: () => { scopeIn(true); G.autoScope = 0; } }); }
-    { const st = def.steps[G.step]; if (st && st.cpb && !G.autoCpb) { G.autoCpb = 1; G.auto.push({ at: G.time + 3, f: () => { cpbAct(st.cpb); G.autoCpb = 0; } }); } }
+    { const st = def.steps[G.step]; if (st && st.cpb && !G.autoCpb && !D.on) { G.autoCpb = 1; G.auto.push({ at: G.time + 3, f: () => { cpbAct(st.cpb); G.autoCpb = 0; } }); } }
     if (mesh && !mesh.in && G.step === def.steps.findIndex(s => s.t.startsWith('Nurse')) && !G.autoMesh) { G.autoMesh = 1; G.auto.push({ at: G.time + 3, f: () => onNet({ t: 'mesh' }) }); }
     if (def.specimen && piv.free && (def.steps[G.step] || {}).bag && !G.autoRet) { G.autoRet = 1; G.auto.push({ at: G.time + 3, f: () => onNet({ t: 'retrieve' }) }); }
     if (G.blood > 0.5 && !G.autoSuck) { G.autoSuck = 1; G.auto.push({ at: G.time + 5, f: () => { onNet({ t: 'suction' }); G.autoSuck = 0; } }); }
@@ -832,7 +841,7 @@ function step(dt) {
   // steps
   while (G.step < def.steps.length && def.steps[G.step].done(E)) { if (clin) clin.C.log.push({ t: clin.C.t, text: `Done: ${def.steps[G.step].t}`, kind: 'good' }); G.step++; G.lookT = 0; beep(1046, 0.12); renderSteps(); if (clin) clin.onStep(G.step, def.steps[G.step]); if (G.step < def.steps.length) msgOut(`Next step: ${def.steps[G.step].t}`, 'info'); }
   if (G.step >= def.steps.length) startClosing();
-  else if (G.bloodLoss > 1800) finish(false, 'Hemorrhagic shock — estimated blood loss over 1.8 L');
+  else if (!clin && G.bloodLoss > 1800) finish(false, 'Hemorrhagic shock — estimated blood loss over 1.8 L');   // with the clinical model, blood loss leads to shock and arrest instead
 }
 
 // ---------------- render & HUD ----------------
@@ -863,8 +872,9 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; frame++;
   if (!G) return;
-  if (G.started && !G.over) {
-    step(dt);
+  const paused = !!document.getElementById('knotDemo') || !!G.code;   // explainer open: the operation waits
+  if (G.started && !G.over && !paused) {
+    for (let n = 0; n < (D.on ? D.speed : 1); n++) { step(dt); demoTick(dt); }
     const onPump = def.cardiac && G.cpb === 1, en = ['1', '2', '3'].map(k => arms[k].energy).find(Boolean) || '';
     const spo2 = clin ? clin.C.spo2 : Math.max(82, 99 - Math.max(0, G.bloodLoss - 600) / 90);
     // how fast the arms are moving (drives the robot's motor whine)
@@ -874,6 +884,7 @@ function loop(now) {
       motion: Math.min(1, mv / Math.max(dt, 0.001) / 25), insuff: flow, phase: G.phase,
       alarm: (clin ? (clin.C.sbp < 75 || clin.C.hr < 40 || clin.C.spo2 < 88) : G.bp < 75) || G.bloodLoss > 1000 ? 2 : (G.bloodLoss > 400 || bleeds.length > 0 || (clin && (clin.C.etco2 > 50 || clin.C.hr < 50 || clin.C.hr > 120)) ? 1 : 0) });
   }
+  if (D.on && G.over) demoSheets();
   const port = VA(def.ports.cam), d = camDir();
   camera.position.copy(port).addScaledVector(d, cam.ins);
   camera.lookAt(camera.position.clone().add(d));
@@ -932,7 +943,7 @@ function hud() {
   $('lockHint').classList.toggle('show', ctrl === 'classic' && G.phase === 'surgery' && G.started && !G.over && !isLocked() && !picker);
   $('zones').classList.toggle('show', ctrl !== 'classic' && G.started && !G.over && G.phase === 'surgery');
   $('zones').dataset.hand = hand;
-  { const m = $('tpMap'); m.style.display = ctrl === 'trackpad' ? 'grid' : 'none'; if (ctrl === 'trackpad') { const on = new Set([...tpF.values()].map(f => f.hand)); for (const [c, k] of [['q', 'Q'], ['m', 'M'], ['e', 'E'], ['l', 'L'], ['r', 'R']]) m.querySelector('.' + c).classList.toggle('on', on.has(k)); } }
+  if (!D.on) { const m = $('tpMap'); m.style.display = ctrl === 'trackpad' ? 'grid' : 'none'; if (ctrl === 'trackpad') { const on = new Set([...tpF.values()].map(f => f.hand)); for (const [c, k] of [['q', 'Q'], ['m', 'M'], ['e', 'E'], ['l', 'L'], ['r', 'R']]) m.querySelector('.' + c).classList.toggle('on', on.has(k)); } }
 }
 
 function buildSteps() {
@@ -942,7 +953,7 @@ function buildSteps() {
 const PRO_SUT = 'PRO: every stitch by hand. 1) Needle Driver: tap on the GREEN point = needle in. 2) Same Needle Driver: move to the ORANGE point, tap = needle through. 3) OTHER hand: tap at the orange point = catch and pull the thread. 4) Bring the Needle Driver to the other instrument and tap = take the needle back. Repeat. Knot: circle the Needle Driver twice around the other tip, then pull both apart.';
 const stepDesc = st => (G.pro && st.hl && st.hl[0] && st.hl[0].k === 'suture' ? PRO_SUT : st.d);
 function renderSteps() {
-  $('steps').innerHTML = def.steps.map((s, i) => `<li class="${i < G.step ? 'done' : i === G.step ? 'cur' : ''}"><b>${s.t}</b>${i === G.step ? `<p>${stepDesc(s)}</p>` : ''}</li>`).join('');
+  $('steps').innerHTML = def.steps.map((s, i) => `<li class="${i < G.step ? 'done' : i === G.step ? 'cur' : ''}"><b>${s.t}</b>${i === G.step ? `<p>${stepDesc(s)}</p>${G.pro && s.hl && s.hl[0] && s.hl[0].k === 'suture' ? '<button class="kdBtn" data-kd>Watch: how to tie the knot</button>' : ''}` : ''}</li>`).join('');
 }
 let toastT;
 function toast(text, kind = '') {
@@ -954,6 +965,7 @@ function toast(text, kind = '') {
 }
 
 function finish(ok, why) {
+  if (D.on && G && !G.signedOut && ok) { /* sign-out sheet comes first */ } else if (D.on) { D.on = false; D.tasks = []; keys.KeyQ = keys.KeyE = keys.KeyC = false; $('demoCap') && $('demoCap').remove(); }
   if (G.over) return;
   if (ok && clin && !G.signedOut) { G.signedOut = true; G.over = true; unlockPointer(); clin.signOut(() => { G.over = false; finish(true, why); }); return; }
   G.over = true; document.getElementById('team')?.remove(); document.getElementById('evBanner')?.remove(); document.querySelectorAll('.preop').forEach(e => e.remove()); orStop(); ok ? sfx.done() : sfx.fail(); unlockPointer();
@@ -985,7 +997,10 @@ function menu() {
   $('optCtrl').onchange = () => ($('optCtrl').dataset.touched = 1);
   const LV = [...new Set(PROCEDURES.map(p => p.level))];
   $('procs').innerHTML = LV.map(l => `<section class="plevel"><h3 class="plh">${l}</h3><div class="plist2">${PROCEDURES.filter(p => p.level === l).map(p => `<button class="proc" data-id="${p.id}"><span class="pn"><b>${p.name}</b><small>${p.sub}</small></span><span class="pb">${p.blurb}</span></button>`).join('')}</div></section>`).join('');
-  $('procs').querySelectorAll('.proc').forEach(b => b.onclick = () => start(b.dataset.id));
+  $('procs').querySelectorAll('.proc').forEach(b => {
+    const d = document.createElement('span'); d.className = 'demoBtn'; d.textContent = 'Watch demo'; d.onclick = e => { e.stopPropagation(); startDemo(b.dataset.id); }; b.append(d);
+    b.onclick = () => start(b.dataset.id);
+  });
   fetch('/info').then(r => r.json()).then(i => {
     $('ipadUrl').innerHTML = i.ips.length ? i.ips.map(ip => `<code>http://${ip}:${i.port}/bedside</code>`).join(' ') : '<code>(no Wi-Fi address found)</code>';
   }).catch(() => { $('ipadUrl').textContent = 'Start the server (node server.js) to connect a tablet.'; });
@@ -1001,7 +1016,7 @@ function start(id) {
   if (!booking || booking.o.part !== id) booking = booking && booking.o.part === id ? booking : null;
   reset(id);
   $('start').classList.remove('show');
-  clin = createClinical({ def, patient: booking && booking.p, toast, msgOut, beep, onAbort: (why) => finish(false, why), beginner: () => G && G.beginner });
+  clin = createClinical({ def, patient: booking && booking.p, toast, msgOut, beep, onAbort: (why) => finish(false, why), onArrest: (kind, why) => startCode(kind, why), beginner: () => G && G.beginner });
   if (clin.C.perforated) G.blood = 0.35;
   clin.preop(() => begin(id));
 }
@@ -1050,4 +1065,371 @@ function lookAim(st, ang, dist) {
   if (!inside) { const cx = W / 2, cy = H / 2, a = Math.atan2(y - cy, x - cx), r = Math.min(W, H) * 0.42; x = cx + Math.cos(a) * r; y = cy + Math.sin(a) * r; tgtEl.style.setProperty('--rot', a + 'rad'); }
   tgtEl.classList.toggle('edge', !inside); tgtEl.style.left = x + 'px'; tgtEl.style.top = y + 'px';
 }
-window.__con = { get arms() { return arms; }, get piv() { return piv; }, get bleeds() { return bleeds; }, get G() { return G; }, jawMid, injury, pivotNear, set grasp(v) { grasp = v; }, get grasp() { return grasp; } };
+window.__con = { get clin() { return clin; }, get mesh() { return mesh; }, get arms() { return arms; }, get piv() { return piv; }, get bleeds() { return bleeds; }, get G() { return G; }, jawMid, injury, pivotNear, set grasp(v) { grasp = v; }, get grasp() { return grasp; } };
+
+// ======================= DEMO: the simulator performs the whole operation (professional mode) =======================
+// The demo drives the same engine the surgeon does (instrument requests, squeezes, pedals, camera) and mirrors every
+// action as fingers on the trackpad map in the top-left corner, with a caption of what is being done and why.
+const D = { on: false, tasks: [], cap: '', fingers: {}, camTo: null, speed: 1 };
+const sleep = s => new Promise(r => D.tasks.push({ t: s, r }));
+const until = (f, max = 40) => new Promise(r => D.tasks.push({ until: f, max, r }));
+const ZHN = n => trZ(n);
+const CAP_ZH = [
+  [/^Ask the nurse for the (.+) on Arm (\d) \(R, then its key\)$/, (m, a, b) => `请护士给 ${b} 号臂换上${ZHN(a)}（按 R，再按器械编号）`],
+  [/^Left hand \(Arm (\d)\): bring the grasper to the (.+)$/, (m, a, b) => `左手（${a} 号臂）：把抓钳移到${ZHN(b)}`],
+  [/^(.+) — hold C and move the view until the target sits in the centre ring$/, (m, a) => `${ZHN(a)}——按住 C 移动镜头，让目标落在中央圆环里`],
+  [/^X = swap the left hand to Arm (\d)$/, (m, a) => `X = 左手切换到 ${a} 号臂`],
+  [/^Open Arm (\d) to let go$/, (m, a) => `张开 ${a} 号臂，松手`],
+  [/^Arm (\d): grasp the (.+) by its edge$/, (m, a, b) => `${a} 号臂：抓住${ZHN(b)}的边缘`],
+  [/^Fixation (\d+) of (\d+): .+$/, (m, a, b) => `固定第 ${a}/${b} 针：避开血管和神经，按下放置`],
+  [/^Clip (\d+) of (\d+) on the (.+): .+$/, (m, a, b, c) => `${ZHN(c)}上第 ${a}/${b} 个夹：钳口完全跨过它，再按下击发`],
+  [/^Cut the (.+) between the clips .+$/, (m, a) => `剪断${ZHN(a)}，剪在两个夹子之间——绝不能剪到最外侧夹子外面`],
+  [/^Cut out the (.+)$/, (m, a) => `切除${ZHN(a)}`],
+  [/^Stitch (\d+)\/(\d+): .+$/, (m, a, b) => `第 ${a}/${b} 针：持针器对准绿色点，按下 = 进针`],
+  [/^(.+): tell the team \(T\) → (.+)$/, (m, a, b) => `${ZHN(a)}：告诉团队（T）→ ${{ 'release the gas': '放气', atropine: '阿托品', 'more ventilation': '加大通气', 'lower pressure': '降低气腹压', 'blood transfusion': '输血', 'fluid bolus': '快速补液' }[b] || b}`],
+  [/^Bedside: the (.+) is rolled up .+$/, (m, a) => `床旁：把${ZHN(a)}卷起，从辅助孔送入`],
+];
+function trZ(t) { return window.__tr ? window.__tr(t) : t; }
+function caption(t) {
+  D.cap = t; const el = $('demoCap'); if (!el) return;
+  let out = t;
+  if (localStorage.getItem('lang') === 'zh') { for (const [re, f] of CAP_ZH) { const m = t.match(re); if (m) { out = f(...m); break; } } if (out === t) out = trZ(t); }
+  el.querySelector('span').textContent = out;
+}
+function finger(zone, on = true) { D.fingers[zone] = on ? (D.fingers[zone] || { x: 0, y: 0, p: 0 }) : null; }
+function press(zone) { const f = D.fingers[zone] || (D.fingers[zone] = { x: 0, y: 0, p: 0 }); f.p = 1; }
+const ZONE = { '1': 'L', '2': 'R', '3': 'M' };
+// move an instrument tip in a straight line (the demo never forces tissue)
+function moveTo(id, to, speed = 5) {
+  return new Promise(r => D.tasks.push({ move: { id, to: to.clone(), speed }, r }));
+}
+async function squeeze(id) { const a = arms[id]; if (isGrasper(a.type) && a.lock && !(grasp && grasp.arm === id)) a.lock = false; press(ZONE[id]); tpSqueeze(id); await sleep(0.45); if (isGrasper(a.type) && a.lock && !(grasp && grasp.arm === id)) a.lock = false; }
+async function ensure(id, type) {
+  const a = arms[id];
+  if (a.present && a.type === type && a.status === 'ok') return;
+  caption(`Ask the nurse for the ${INSTR[type].name} on Arm ${id} (R, then its key)`);
+  requestInstrument(id, type);
+  await until(() => a.present && a.type === type && a.status === 'ok', 20);
+}
+function lookAt(p, ins = 4.2) { D.camTo = { p: p.clone(), ins }; }
+// approach a point from the camera side, so the tip ends up in front of it
+const front = (p, r = 0.3) => p.clone().addScaledVector(camera.position.clone().sub(p).normalize(), r);
+// a working point next to the target that keeps clear of every tube and solid organ (energy must touch only the target)
+function safePoint(wp, r) {
+  const toCam = camera.position.clone().sub(wp).normalize(); let best = null, bs = -1;
+  for (let i = 0; i < 40; i++) {
+    const v = i === 0 ? toCam.clone() : toCam.clone().add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.6)).normalize();
+    if (v.dot(toCam) < 0.2) continue;
+    const q = wp.clone().addScaledVector(v, r);
+    if (insideSolid(def, q, 0.3)) continue;
+    let m = 9; for (const t of def.tubes) { if (cuts[t.id] != null && !t.danger) continue; m = Math.min(m, segClosest(VA(t.a), VA(t.b), q).d - t.r); }
+    if (!G.specimenOut) m = Math.min(m, pivotNear(q) + 0.2);
+    if (m > bs) { bs = m; best = q; }
+  }
+  return best || wp.clone().addScaledVector(toCam, r);
+}
+// for a tube: come in from the camera side but square to the tube, so the point along it stays where it was aimed
+const frontT = (p, axis, r) => { const v = camera.position.clone().sub(p); v.addScaledVector(axis, -v.dot(axis)); if (v.lengthSq() < 1e-6) v.set(0, 1, 0); return p.clone().addScaledVector(v.normalize(), r); };
+function pedal(key, cond, max = 8) { keys[key] = true; return new Promise(r => D.tasks.push({ until: cond, max, then: () => (keys[key] = false), r })); }
+function freeGraspers(except) {
+  for (const k of ['1', '3', '2']) { const a = arms[k]; if (k !== except && a.present && INSTR[a.type].kind === 'jaw' && !(grasp && grasp.arm === k)) return k; }
+  return null;
+}
+async function release() { if (grasp) { const id = grasp.arm; caption(`Open Arm ${id} to let go`); await squeeze(id); arms[id].lock = false; grasp = null; } }
+
+async function demoStep(st, i) {
+  const hl = st.hl || [], k0 = hl[0] && hl[0].k;
+  caption(st.t);
+  await sleep(1.2);
+  if (st.cpb) {
+    if (clin) { const a = st.cpb === 'on' ? 'heparin' : 'deair'; caption(st.cpb === 'on' ? 'Team: heparin 300 U/kg — check ACT before bypass' : 'Team: de-air the heart before the cross-clamp comes off'); clin.act(a); }
+    caption(st.cpb === 'on' ? 'Perfusionist: go on bypass, give cardioplegia' : 'Perfusionist: wean off bypass');
+    cpbAct(st.cpb); await until(() => st.done(E), 10);
+    if (st.cpb === 'off' && clin) { caption('Team: protamine to reverse the heparin'); clin.act('protamine'); }
+    return;
+  }
+  if (st.look && !hl.length) {
+    caption(`${st.t} — hold C and move the view until the target sits in the centre ring`);
+    finger('M'); D.camKey = true; lookAt(VA(st.look), 4.5); await until(() => E.looked(), 15); D.camKey = false; finger('M', false); return;
+  }
+  if (k0 === 'pivot' && !hl.some(h => h.k === 'tube')) {
+    const id = arms['1'].present && INSTR[arms['1'].type].kind === 'jaw' ? '1' : '3';
+    const tipP = pivW([world.len * (def.pivot.loop ? 0.45 : 0.82), 0, 0]);
+    lookAt(tipP);
+    caption(`Left hand (Arm ${id}): bring the grasper to the ${def.pivot.name}`); finger(ZONE[id]);
+    await moveTo(id, front(tipP, 0.15), 4);
+    caption('Press = close the jaws on it'); await squeeze(id);
+    if (!(grasp && grasp.arm === id)) { await moveTo(id, front(tipP, -0.1), 2); await squeeze(id); }
+    caption(`Lift it gently: retract to open the working space`);
+    const up = V(0, 1, 0).addScaledVector(camera.position.clone().sub(tipP).normalize(), 0.3).normalize();
+    const goal = arms[id].tip.clone().addScaledVector(up, def.pivot.lift * 1.4);
+    D.tasks.push({ move: { id, to: goal, speed: 1.5 }, r: () => {} });
+    await until(() => st.done(E), 12);
+    D.tasks = D.tasks.filter(t => !t.move || t.move.id !== id);
+    if (piv.free) await release();
+    finger(ZONE[id], false); return;
+  }
+  if (k0 === 'dissect') {
+    const g = hl[0].id;
+    await ensure('2', def.dissect.some(d => d.g === g) ? (arms['2'].type === 'spatula' ? 'spatula' : 'hook') : 'hook');
+    finger('R');
+    for (let j = 0; j < def.dissect.length; j++) {
+      const d = def.dissect[j]; if (d.g !== g || dis[j] <= 0) continue;
+      const wp = d.local ? pivW(d.local) : VA(d.p);
+      lookAt(wp, 4.5);
+      caption(`Right hand: hook onto the tissue, then the yellow pedal (Q, top-left) to cut with monopolar energy`);
+      await moveTo('2', safePoint(wp, d.r * 0.55 + 0.1), 4);
+      finger('Q'); await pedal('KeyQ', () => dis[j] <= 0, 6); finger('Q', false);
+    }
+    await until(() => st.done(E), 4); finger('R', false); return;
+  }
+  if (k0 === 'tube') {
+    const ids = hl.filter(h => h.k === 'tube').map(h => h.id);
+    const clipping = st.done.toString().includes('clipped');
+    for (const tid of ids) {
+      const t = def.tubes.find(x => x.id === tid), a = VA(t.a), b = VA(t.b);
+      const at = f => a.clone().lerp(b, f), ax = b.clone().sub(a).normalize();
+      if (clipping) {
+        await ensure('2', 'clip'); finger('R');
+        const n = t.clip || 2, fr = n >= 3 ? [0.3, 0.42, 0.7] : [0.35, 0.65];
+        for (let c = 0; c < n; c++) {
+          lookAt(at(fr[c]), 4);
+          caption(`Clip ${c + 1} of ${n} on the ${t.name}: the jaws go fully across it, then press to fire`);
+          await moveTo('2', frontT(at(fr[c]), ax, t.r + 0.05), 4); await squeeze('2');
+        }
+      } else {
+        await ensure('2', 'scissors'); finger('R');
+        const L = clips.filter(k => k.tube === tid).map(k => k.t).sort((x, y) => x - y);
+        const f = L.length >= 2 ? (L[L.length - 2] + L[L.length - 1]) / 2 : 0.5;
+        lookAt(at(f), 4);
+        caption(t.resect ? `Cut out the ${t.name}` : `Cut the ${t.name} between the clips — never cut beyond the last clip`);
+        await moveTo('2', frontT(at(f), ax, t.r + 0.05), 4); await squeeze('2');
+      }
+    }
+    await until(() => st.done(E), 6); finger('R', false); return;
+  }
+  if (st.bag) {
+    await release();
+    caption('Bedside: put the specimen in a retrieval bag and take it out through a port');
+    if (peers.bedside) await until(() => st.done(E), 60); else { if (piv.free) onNet({ t: 'retrieve' }); await until(() => st.done(E), 10); }
+    return;
+  }
+  if (k0 === 'bleed' || st.done.toString().includes('irrigated') || st.done.toString().includes('noBleed')) {
+    if (st.look) lookAt(VA(st.look), 4.5);
+    while (bleeds.length) {
+      const b = bleeds[0]; await ensure('2', arms['2'].type === 'hook' || arms['2'].type === 'spatula' ? arms['2'].type : 'hook'); finger('R');
+      lookAt(b.p, 4); caption('Right hand onto the bleeding point, blue pedal (E, top-right) = coagulate');
+      await moveTo('2', front(b.p, 0.3), 4); finger('E'); await pedal('KeyE', () => !bleeds.includes(b), 6); finger('E', false);
+    }
+    if (st.done.toString().includes('irrigated')) {
+      caption('Bedside: irrigate and suction until the fluid comes back clear');
+      for (let n = 0; n < 4 && !E.irrigated(); n++) { onNet({ t: 'suction' }); await sleep(0.8); }
+      if (st.look) { caption('Hold the view on the area to check it'); D.camKey = true; finger('M'); await until(() => st.done(E), 12); D.camKey = false; finger('M', false); }
+    }
+    await until(() => st.done(E), 8); finger('R', false); return;
+  }
+  if (st.done.toString().includes('lowPressureOk')) {
+    caption('Team: "Pressure down to 8 mmHg" — look again for bleeding that the high pressure was hiding');
+    if (clin) clin.act('iap8');
+    await until(() => st.done(E), 20);
+    if (clin) clin.act('iap12');
+    return;
+  }
+  if (st.done.toString().includes('meshIn')) {
+    caption(`Bedside: the ${def.mesh.label || 'mesh'} is rolled up and passed in through the assistant port`);
+    if (!mesh.in) onNet({ t: 'mesh' }); await until(() => st.done(E), 8); return;
+  }
+  if (k0 === 'mesh') {
+    const id = freeGraspers('2') || '3';
+    if (!(arms[id].present && INSTR[arms[id].type].kind === 'jaw')) await ensure(id, 'prograsp');
+    finger(ZONE[id]); lookAt(mesh.pos, 4.5);
+    caption(`Arm ${id}: grasp the ${def.mesh.label || 'mesh'} by its edge`);
+    if (arms[id].closed || arms[id].lock) { await squeeze(id); arms[id].closed = false; arms[id].lock = false; }
+    await moveTo(id, front(mesh.pos, 0.2), 4); await squeeze(id);
+    if (!(grasp && grasp.what === 'mesh')) { await moveTo(id, mesh.pos.clone(), 3); await squeeze(id); }
+    const center = def.mesh.place ? VA(def.mesh.place) : VA(def.defect.c).add(V(0.6, 0, 0.12));
+    lookAt(center, 4.5); caption('Carry it over the defect and lay it flat, covering it with a good margin all round');
+    await moveTo(id, front(center, 0.2), 2.5); await until(() => st.done(E), 6);
+    if (arms[id].lock) { arms[id].lock = false; } finger(ZONE[id], false); return;
+  }
+  if (k0 === 'tacks') {
+    await ensure('2', 'needle'); finger('R');
+    for (let n = 0; n < def.tacks.length; n++) {
+      if (tacks[n]) continue; const q = VA(def.tacks[n]); lookAt(q, 4);
+      caption(`Fixation ${n + 1} of ${def.tacks.length}: away from the vessels and nerves, press to place it`);
+      await moveTo('2', front(q, 0.2), 4); await squeeze('2');
+    }
+    finger('R', false); return;
+  }
+  if (k0 === 'suture') { await demoSuture(st); return; }
+  // anything else: wait for the step to be met by the team / bedside
+  await until(() => st.done(E), 15);
+}
+
+async function demoSuture(st) {
+  await release();
+  await ensure('2', 'needle');
+  const other = arms['1'].present && INSTR[arms['1'].type].kind === 'jaw' ? '1' : '3';
+  if (other !== leftArm) { caption(`X = swap the left hand to Arm ${other}`); leftArm = other; await sleep(0.6); }
+  finger('R'); finger(ZONE[other]);
+  const g = G.sg, pts = def.sutures.pts.map(VA);
+  for (let n = 0; n < pts.length; n++) {
+    const nd = G.needle;
+    if (nd.arm && nd.arm !== '2' && nd.at === 'arm') {
+      caption('Take the needle back: Needle Driver next to the other instrument, press');
+      await moveTo('2', arms[nd.arm].tip.clone().add(V(0.5, 0.2, 0)), 4); await squeeze('2');
+    }
+    lookAt(pts[n], 3.8);
+    caption(`Stitch ${n + 1}/${pts.length}: Needle Driver on the GREEN point, press = needle in`);
+    await moveTo('2', front(g.E[n], 0.1), 3.5); await squeeze('2');
+    caption('Same Needle Driver to the ORANGE point, press = drive the needle through on its curve');
+    await moveTo('2', front(g.X[n], 0.1), 2); await squeeze('2');
+    caption('Other hand at the ORANGE point, press = catch the needle and pull the thread through');
+    await moveTo(other, front(g.X[n], 0.15), 4); await squeeze(other);
+    await moveTo('2', front(g.E[n], 0.6).add(V(0.6, 0.3, 0)), 4);
+  }
+  // instrument tie: wrap twice around the other tip, then pull apart
+  const last = pts[pts.length - 1];
+  caption('Knot: both tips next to the last stitch'); lookAt(last, 3.8);
+  const hold = last.clone().add(V(-0.8, 0.5, 0)); await moveTo(other, front(hold, 0.2), 3);
+  await moveTo('2', arms[other].tip.clone().add(V(1.1, 0, 0)), 3);
+  caption('Right finger draws two small circles: the thread wraps twice around the other instrument');
+  const c = arms[other].tip.clone();
+  for (let s = 0; s <= 120 && G.knotP.wraps < 2; s++) { const a = s / 24 * Math.PI * 2; await moveTo('2', c.clone().add(V(Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0)), 6); }
+  caption('Pull both apart to cinch the knot down');
+  await Promise.all([moveTo(other, c.clone().add(V(-2.4, 0.3, 0)), 2.5), moveTo('2', c.clone().add(V(2.6, 0.3, 0)), 2.5)]);
+  await until(() => st.done(E), 6);
+  finger('R', false); finger(ZONE[other], false);
+}
+
+async function runDemo() {
+  D.on = true;
+  try {
+    await until(() => G.phase === 'surgery', 90);
+    caption('Setup complete. The surgeon takes the console.'); await sleep(1.5);
+    for (let i = 0; i < def.steps.length && D.on && !G.over; i++) {
+      await until(() => G.step >= i, 2);
+      if (G.step > i) continue;
+      await demoStep(def.steps[i], i);
+      await until(() => G.step > i, 10);
+      await sleep(0.6);
+    }
+    caption('All steps done: instruments out, undock, release the gas, close the ports.');
+  } catch (e) { console.error(e); caption('Demo stopped: ' + e.message); }
+}
+function demoTick(dt) {
+  if (!D.on) return;
+  // camera
+  if (D.camTo) {
+    const port = VA(def.ports.cam), dir = D.camTo.p.clone().sub(port).normalize();
+    const yaw = Math.atan2(dir.x, dir.z), pitch = Math.asin(clamp(dir.y, -1, 1));
+    let dy = yaw - cam.yaw; if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
+    const k = Math.min(1, dt * 2.2); cam.yaw += dy * k; cam.pitch += (clamp(pitch, -1.5, -0.15) - cam.pitch) * k;
+    const want = clamp(Math.min(D.camTo.ins, D.camTo.p.distanceTo(port) - 2.5), 0.5, 8); cam.ins += (want - cam.ins) * k;
+  }
+  keys.KeyC = !!D.camKey;
+  // tasks
+  for (let i = D.tasks.length - 1; i >= 0; i--) {
+    const t = D.tasks[i];
+    if (t.move) {
+      const a = arms[t.move.id]; if (!a.present || a.status !== 'ok') { if (!a.present) { D.tasks.splice(i, 1); t.r(); } continue; }
+      const d = t.move.to.clone().sub(a.tip), L = d.length(), s = t.move.speed * dt;
+      const f = D.fingers[ZONE[t.move.id]]; if (f) { const r = V(1, 0, 0).applyQuaternion(camera.quaternion), u = V(0, 1, 0).applyQuaternion(camera.quaternion); f.x = clamp(f.x * 0.9 + d.dot(r) / Math.max(L, 1e-3) * 0.35, -1, 1); f.y = clamp(f.y * 0.9 + d.dot(u) / Math.max(L, 1e-3) * 0.35, -1, 1); }
+      if (L <= s) { a.tip.copy(t.move.to); D.tasks.splice(i, 1); t.r(); } else a.tip.addScaledVector(d, s / L);
+    } else if (t.until) { t.max -= dt; if (t.until() || t.max <= 0) { D.tasks.splice(i, 1); if (t.then) t.then(); t.r(); } }
+    else { t.t -= dt; if (t.t <= 0) { D.tasks.splice(i, 1); t.r(); } }
+  }
+  // open clinical events get the textbook response
+  // open clinical events get the textbook response a few seconds later (the first action that the event accepts)
+  if (clin) for (const ev of clin.C.events || []) if (!ev.done) {
+    ev.demoT = (ev.demoT || 0) + dt; if (ev.demoT < 2.5 || ev.demoT - (ev.demoLast || -9) < 3) continue; ev.demoLast = ev.demoT;
+    const fix = ['atropine', 'vent', 'blood', 'fluid', 'iap8', 'release'].find(a => ev.fix && ev.fix(a));
+    if (fix) { caption(`${ev.name}: tell the team (T) → ${{ release: 'release the gas', atropine: 'atropine', vent: 'more ventilation', iap8: 'lower pressure', blood: 'blood transfusion', fluid: 'fluid bolus' }[fix]}`); clin.act(fix); if (fix === 'release') setTimeout(() => clin.act('reinsuff'), 4000 / D.speed); }
+  }
+  demoSheets();
+  // fingers on the map
+  for (const z in D.fingers) { const f = D.fingers[z]; if (f) f.p = Math.max(0, f.p - dt * 2.5); }
+  if (keys.KeyQ) finger('Q'); if (keys.KeyE) finger('E');
+  drawDemoMap();
+}
+function demoSheets() {
+  { const cv = document.querySelector('#cvsGo'); if (cv && !cv.dataset.demo) { cv.dataset.demo = 1; caption('Critical View of Safety time-out: tick only what is really seen — never the common bile duct');
+      for (const k of ['tri', 'plate', 'two']) { const b = document.querySelector(`[data-k=cvs_${k}]`); if (b) b.checked = true; } setTimeout(() => cv.click(), 3500); }
+    const so = document.querySelector('#soGo'); if (so && !so.dataset.demo) { so.dataset.demo = 1; caption('Sign out: counts correct, specimen labelled, plan handed over');
+      so.closest('.preop, .overlay').querySelectorAll('input[type=checkbox]').forEach(b => (b.checked = true)); setTimeout(() => so.click(), 3500); } }
+}
+function drawDemoMap() {
+  const m = $('tpMap'); if (!m) return;
+  m.style.display = 'grid'; m.classList.add('demo');
+  for (const [c, z] of [['q', 'Q'], ['m', 'M'], ['e', 'E'], ['l', 'L'], ['r', 'R']]) {
+    const cell = m.querySelector('.' + c), f = D.fingers[z] || (z === 'Q' && keys.KeyQ ? { x: 0, y: 0, p: 0 } : z === 'E' && keys.KeyE ? { x: 0, y: 0, p: 0 } : null);
+    cell.classList.toggle('on', !!f);
+    let dot = cell.querySelector('b'); if (!dot) { dot = document.createElement('b'); cell.append(dot); }
+    dot.style.display = f ? 'block' : 'none';
+    if (f) { dot.style.left = `${50 + f.x * 32}%`; dot.style.top = `${50 - f.y * 32}%`; dot.style.transform = `translate(-50%,-50%) scale(${1 + f.p * 0.9})`; dot.classList.toggle('press', f.p > 0.3); }
+  }
+}
+function startDemo(id) {
+  $('optPro').checked = true; $('optBeginner').checked = true; $('optCtrl').value = 'trackpad';
+  start(id);
+  // the checklist is filled in with the correct answers, shown for a moment, then submitted
+  setTimeout(() => {
+    const el = document.querySelector('.preop'); if (!el || !clin) return;
+    const cf = clin.cf, set = (sid, v) => { const s = el.querySelector('#' + sid); if (s) { s.value = v; s.dispatchEvent(new Event('change')); } };
+    el.querySelectorAll('input[type=checkbox]').forEach(b => (b.checked = true));
+    set('poBlood', cf.blood); set('poAbx', cf.abx); set('poPos', cf.position); set('poIap', cf.cardiac ? '8' : '12');
+    for (const x of cf.extra) set('poX_' + x.k, x.ok);
+    const cap = document.createElement('div'); cap.className = 'demoNote'; cap.textContent = 'Demo: every item is confirmed out loud, with the correct answers selected.'; el.querySelector('.sheet').prepend(cap);
+    setTimeout(() => { el.querySelector('#poGo').click(); G.demo = true; runDemo(); }, 4500);
+  }, 300);
+  const c = document.createElement('div'); c.id = 'demoCap'; c.innerHTML = '<em>DEMO</em><span></span><button>Stop demo (Esc)</button>';
+  c.querySelector('button').onclick = stopDemo; $('viewer').append(c);
+}
+function stopDemo() {
+  D.on = false; D.tasks = []; D.fingers = {}; D.camTo = null; D.camKey = false; keys.KeyQ = keys.KeyE = keys.KeyC = false;
+  if (G) G.demo = false; $('demoCap') && $('demoCap').remove(); $('tpMap').classList.remove('demo');
+  $('tpMap').querySelectorAll('b').forEach(b => b.remove());
+}
+addEventListener('keydown', e => { if (e.code === 'Escape' && D.on) stopDemo(); });
+window.__demo = { D, startDemo, stopDemo,
+  // test hook: advance the simulation without drawing (for headless checks)
+  async run(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.started && !G.over) { step(dt); demoTick(dt); } else if (D.on) demoSheets(); if ((t / dt) % 4 < 1) await new Promise(r => setTimeout(r, 0)); else await null; } } };
+
+
+// ======================= cardiac arrest during the operation =======================
+// The scrub nurse runs the code on the bedside tablet; with no bedside, the surgeon leaves the console and runs it here.
+function startCode(kind, why) {
+  if (G.code || G.over) return;
+  G.code = { kind, why, lines: [], local: !peers.bedside };
+  unlockPointer(); keys.KeyQ = keys.KeyE = keys.KeyC = false; grasp = null;
+  for (const k of ['1', '2', '3']) { arms[k].lock = false; arms[k].closed = false; arms[k].energy = ''; }
+  msgOut(`CODE BLUE: ${why}`, 'bad'); sfx && sfx.alarm && sfx.alarm();
+  const robotic = !def.open, lap = !def.cardiac;
+  if (G.code.local) {
+    createCode({ cause: kind, robotic, lap, role: 'surgeon', beep, onEnd: codeEnd });
+  } else {
+    net.send({ t: 'code', cause: kind, why, robotic, lap });
+    codeWait({});
+  }
+}
+function codeWait(m) {
+  if (!G.code || G.code.local) return;
+  let el = document.getElementById('codeWait');
+  if (!el) { el = document.createElement('div'); el.id = 'codeWait'; document.body.appendChild(el); }
+  if (m && m.ct != null) G.code.st = m;
+  const st = G.code.st || {}, f = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  el.innerHTML = `<div class="cw"><h2>CODE BLUE</h2><p>${G.code.why}</p><p>The scrub nurse is running the resuscitation on the bedside tablet. Hands off the console: follow the code and call out what you see.</p>
+    <p>Code time <b>${f(st.ct || 0)}</b> · ${st.rosc ? 'ROSC' : st.cpr ? `CPR ${st.rate || ''}/min` : 'no compressions'} · shocks ${st.shocks || 0} · adrenaline ×${st.adr || 0}</p>
+    <pre>${G.code.lines.slice(-10).join('\n')}</pre></div>`;
+}
+function codeEnd(r) {
+  if (!G.code) return;
+  document.getElementById('codeWait')?.remove();
+  clin && clin.codeResult({ ...r, bloodLoss: G.bloodLoss });
+  G.code = null;
+  if (!r.rosc) { finish(false, `${clin ? 'Cardiac arrest' : 'Arrest'} — resuscitation unsuccessful`); return; }
+  if (r.choice === 'open') { finish(false, 'Converted to open surgery after a cardiac arrest (ROSC achieved)'); return; }
+  toast('ROSC — re-docking. Now control the cause.', 'good');
+  msgOut('ROSC. Robot re-docked, instruments back in. Control the cause before going on.', 'good');
+  G.redock = G.time;
+}

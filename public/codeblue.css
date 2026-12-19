@@ -1,0 +1,42 @@
+/* code blue: full-screen resuscitation panel (console and bedside) */
+#codeBlue{position:fixed;inset:0;z-index:200;background:#101315;color:#e7ece9;display:flex;flex-direction:column;font:14px/1.4 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#codeBlue.flash{background:#fff}
+.cbTop{display:flex;gap:16px;align-items:center;padding:10px 16px;background:#3a0d10;border-bottom:2px solid #c3262e;flex-wrap:wrap}
+.cbBadge{background:#e0313a;color:#fff;font-weight:800;padding:3px 10px;border-radius:4px;animation:cbPulse 1s steps(2) infinite}
+@keyframes cbPulse{50%{background:#7a1418}}
+#cbCause{font-weight:600}.cbClock{margin-left:auto}.cbClock b{font:700 22px "DIN Alternate","Bahnschrift",monospace;margin:0 4px}.cbClock small,.cbRole{color:#d9a7a9;font-size:12px}
+.cbMain{flex:1;display:grid;grid-template-columns:minmax(250px,1fr) minmax(320px,1.35fr) minmax(280px,1.1fr);gap:12px;padding:12px;min-height:0}
+.cbMain section{background:#181c1f;border:1px solid #262c30;border-radius:10px;padding:12px;min-height:0;overflow:auto}
+.cbAlg h4{margin:0 0 8px;font-size:13px;color:#9aa5a0}
+.cbstep{display:grid;grid-template-columns:24px 1fr;gap:4px 8px;align-items:center;padding:8px;border-radius:7px;margin-bottom:6px;background:#1f2427;border:1px solid #2b3236}
+.cbstep>b{width:22px;height:22px;border-radius:50%;background:#2d3439;display:grid;place-items:center;font-size:12px}
+.cbstep.ok{border-color:#2f7d52;background:#16271e}.cbstep.ok>b{background:#2fa365;color:#fff}
+.cbstep button{grid-column:2;justify-self:start}
+#codeBlue button{font:inherit;color:#e7ece9;background:#2a3135;border:1px solid #3b444a;border-radius:7px;padding:7px 11px;cursor:pointer}
+#codeBlue button:active{transform:translateY(1px)}
+#codeBlue button.hold{background:linear-gradient(90deg,#2f7d52 calc(var(--k,0)*100%),#2a3135 0)}
+.cbHts{display:grid;gap:5px;margin-top:4px}.cbHts button{text-align:left;font-size:12.5px!important}.cbHts button.on{border-color:#2fa365!important;background:#16271e!important}
+.cbMon{display:flex;flex-direction:column;gap:6px;background:#05080a!important}
+.cbRow{flex:1;display:grid;grid-template-columns:1fr 110px;min-height:70px;border-bottom:1px solid #12181b}
+.cbRow canvas{width:100%;height:100%;display:block}
+.cbNum{display:flex;flex-direction:column;justify-content:center;padding-left:10px}.cbNum small{font-size:11px;opacity:.8}.cbNum b{font:700 34px "DIN Alternate","Bahnschrift",monospace;line-height:1}.cbNum i{font-style:normal;font-size:11px;opacity:.85}
+.cbNum.g{color:#59d98e}.cbNum.r{color:#ff6a6a}.cbNum.y{color:#ffd257}
+.cbCycle{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;color:#9aa5a0;font-size:12px}
+.cbCycle div{height:8px;background:#1b2226;border-radius:4px;overflow:hidden}.cbCycle i{display:block;height:100%;background:#4aa3ff}
+.cbCycle b{font:700 16px "DIN Alternate",monospace;color:#e7ece9}.cbCycle b.due{color:#ffcf3a;animation:cbPulse 1s steps(2) infinite}
+.cbAct{display:flex;flex-direction:column;gap:9px}
+.cbCpr{border:2px dashed #3f6f8f;border-radius:10px;padding:14px;text-align:center;cursor:pointer;background:#13202a}
+.cbCpr b{display:block;font-size:18px}.cbCpr span{font-size:12px;color:#9aa5a0}.cbCpr em{display:block;font-style:normal;font:700 22px "DIN Alternate",monospace;margin-top:4px;color:#ffcf3a}.cbCpr em.ok{color:#59d98e}
+.cbPads{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center}.cbPads svg{width:120px;cursor:crosshair}.cbPads .spot{fill:none;stroke:#fff;stroke-dasharray:3 3;opacity:.55}.cbPads small{color:#9aa5a0;font-size:12px}
+.cbDefib{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cbDefib .seg{grid-column:1/3;display:flex;gap:6px}.cbDefib .seg button.sel{background:#5a4a12!important;border-color:#d9b22a!important}
+.cbBig{font-weight:700!important;padding:10px!important}.cbBig.y{background:#5a4a12!important;border-color:#a8891c!important}.cbBig.r{background:#4a1518!important;border-color:#7a2a2e!important}
+.cbBig.r.ready{background:#d62a33!important;color:#fff;animation:cbPulse .6s steps(2) infinite}.cbBig.r:disabled{opacity:.45}
+.cbBar{grid-column:1/3;height:6px;background:#1b2226;border-radius:3px;overflow:hidden}.cbBar i{display:block;height:100%;width:0;background:#ffcf3a}
+.cbDrugs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cbLog{font-size:12px;background:#0d1012;border-radius:7px;padding:6px 8px;min-height:90px}.cbLog div{padding:2px 0}.cbLog span{color:#7f8a85;margin-right:8px;font-family:monospace}.cbLog .bad{color:#ff8a8a}.cbLog .good{color:#8fe0b0}.cbLog .warn{color:#ffd88a}
+.cbEnd:empty{display:none}.cbEnd{background:#16271e;border:1px solid #2f7d52;border-radius:8px;padding:10px;display:grid;gap:6px}.cbEnd h4{margin:0;color:#8fe0b0}.cbEnd p{margin:0;font-size:12.5px}
+/* console: the nurse runs the code on the tablet */
+#codeWait{position:fixed;inset:0;z-index:150;background:rgba(40,6,8,.88);display:grid;place-items:center;color:#fff;text-align:center;font:15px/1.5 -apple-system,"PingFang SC",sans-serif}
+#codeWait h2{margin:0 0 6px;color:#ff8a8a}#codeWait .cw{background:#181c1f;border:1px solid #c3262e;border-radius:12px;padding:22px 28px;min-width:420px}
+#codeWait pre{font:13px/1.5 monospace;text-align:left;background:#0d1012;border-radius:8px;padding:8px;max-height:220px;overflow:auto;white-space:pre-wrap}
+@media (max-width:900px){.cbMain{grid-template-columns:1fr;overflow:auto}}

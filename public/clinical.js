@@ -74,7 +74,7 @@ const ABX = [
   ['none', 'No antibiotic'], ['cefaz', 'Cefazolin 2 g IV'], ['cefaz-metro', 'Cefazolin 2 g IV + metronidazole 500 mg IV'], ['vanc', 'Vancomycin 1 g IV'],
 ];
 
-export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beginner = () => true }) {
+export function createClinical({ def, patient, toast, msgOut, beep, onAbort, onArrest = null, beginner = () => true }) {
   const cf = { ...DEFAULT, ...(CLIN[def.id] || {}) };
   const C = {
     t: 0, choices: {}, checklist: [], signOut: [],
@@ -251,7 +251,7 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     const loss = G.bloodLoss - C.prbc * 280 - C.fluids * 0.35;
     let hr = 72 + Math.max(0, loss) / 18 + (C.etco2 - 40) * 0.6 + (C.iap > 15 ? 6 : 0);
     let sbp = 124 - Math.max(0, loss - 300) / 9 - (C.iap > 15 ? (C.iap - 15) * 3 : 0) + (C.pressor ? 14 : 0);
-    if (vagal) { const k = clamp((C.t - vagal.t0) / 6, 0, 1); hr = lerp(hr, 34, k); sbp = lerp(sbp, 72, k); if (C.t - vagal.t0 > 75) onAbort('Asystole after an untreated vagal reaction to insufflation'); }
+    if (vagal) { const k = clamp((C.t - vagal.t0) / 6, 0, 1); hr = lerp(hr, 34, k); sbp = lerp(sbp, 72, k); if (C.t - vagal.t0 > 75 && !C.coded) arrest('asystole', 'Asystole after an untreated vagal reaction to insufflation'); }
     if (C.atropine) hr += 14 * Math.exp(-(C.t - C.actions.filter(x => x.a === 'atropine').pop().t) / 400);
     C.pressor = C.pressor && C.pressor * Math.exp(-dt / 120);
     C.hr += (hr + Math.sin(C.t * 0.7) * 1.5 - C.hr) * dt * 0.5;
@@ -259,12 +259,29 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     C.spo2 += ((loss > 1800 ? 88 : C.etco2 > 55 ? 94 : 99) - C.spo2) * dt * 0.1;
     C.temp = Math.max(35.4, 36.6 - C.t / 3600 * 0.5);
     if (C.sbp < 70 && loss > 1200 && !C.events.find(e => e.kind === 'shock' && !e.done)) ev('Haemorrhagic shock', a => a === 'blood', { kind: 'shock' });
-    if (C.sbp < 45) onAbort('Cardiac arrest from haemorrhagic shock');
+    if (C.sbp < 45 && !C.coded) arrest('pea', 'Cardiac arrest from haemorrhagic shock');
     G.hr = C.hr; G.bp = Math.max(0, C.sbp);
     // low-pressure check at the end of the case
     if (C.iapSet <= 8 && C.iap < 9) C.lowIapT += dt;
   }
   const lerp = (a, b, k) => a + (b - a) * k;
+  // cardiac arrest: hand over to the code-blue team; without a handler the case simply ends
+  function arrest(kind, why) {
+    C.coded = true; C.codes = (C.codes || 0) + 1; log(`⚠ ${why} — CODE BLUE`, 'bad');
+    if (onArrest) onArrest(kind, why); else onAbort(why);
+  }
+  // result of the resuscitation
+  function codeResult(r) {
+    C.codeLog = (C.codeLog || []).concat(r.log || []);
+    for (const e of r.errors || []) C.checklist.push({ k: 'code', text: 'Resuscitation: ' + e, ok: false, why: 'Adult ALS algorithm' });
+    if (!r.rosc) return;
+    C.coded = false;
+    for (const ev of C.events) if (!ev.done && (ev.kind === 'vagal' || ev.kind === 'shock')) { ev.done = true; ev.resp = C.t - ev.t0; }
+    if (r.hts && r.hts.hypo) { const loss = (r.bloodLoss || 0) - C.prbc * 280 - C.fluids * 0.35; C.prbc += Math.max(4, Math.ceil((loss - 250) / 280)); log('Massive transfusion protocol: red cells, plasma and platelets 1:1:1 through the rapid infuser.', 'good'); }
+    if (r.hts && r.hts.gas) { C.released = false; }
+    C.sbp = 96; C.hr = 112; C.spo2 = 95;
+    log(`ROSC. ${r.summary}`, 'good');
+  }
 
   // instrument economy (path length) and energy use
   function trackArm(id, tip, energy, dt) {
@@ -310,5 +327,5 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
   const ext = () => { C.minSbp = Math.min(C.minSbp || 999, C.sbp); C.maxCo2 = Math.max(C.maxCo2 || 0, C.etco2); };
   setInterval(ext, 1000);
 
-  return { C, cf, cpbGate, onStep, preop, signOut, teamPanel, act, tick, trackArm, report, log };
+  return { C, cf, codeResult, cpbGate, onStep, preop, signOut, teamPanel, act, tick, trackArm, report, log };
 }

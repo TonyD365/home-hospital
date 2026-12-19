@@ -310,8 +310,34 @@ export function buildWorld(scene, def, opts = {}) {
   const restQ = new THREE.Quaternion().setFromUnitVectors(X, restDir);
   const pg = new THREE.Group(); pg.position.copy(N); pg.quaternion.copy(restQ); root.add(pg);
   const pmat = wet(pv.tex);
-  const body = mk(sphere, pmat, pg); body.scale.set(len / 2, pv.r, pv.r); body.position.x = len / 2;
-  const neck = mk(sphere, pmat, pg); neck.scale.set(0.8, pv.r * 0.6, pv.r * 0.6); neck.position.x = 0.4;
+  if (pv.loop) {
+    // a loop of small bowel: two limbs run from the abdomen into the defect and turn back on themselves at the apex,
+    // with the mesentery (fat + arcade vessels) fanned between them
+    const r = pv.r * 0.55, d = r * 1.25, back = 5.5;
+    const limb = sgn => { const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, x = -back + (len - d + back) * t; pts.push(V(x, -Math.max(0, -x) * 0.28 + Math.sin(t * 6 + sgn) * 0.08, sgn * d * (1 + Math.max(0, -x) * 0.12))); } return pts; };
+    const L1 = limb(1), L2 = limb(-1), apex = [];
+    for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 - Math.PI * i / 12; apex.push(V(len - d + Math.cos(a) * d, 0, Math.sin(a) * d)); }
+    const path = [...L1, ...apex.slice(1, -1), ...L2.slice().reverse()];
+    const bmat = wet(pv.tex, { color: new THREE.Color(0xf2a596) });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 160, r, 20, false), bmat);
+    tube.castShadow = tube.receiveShadow = true; pg.add(tube);
+    // circular folds show faintly through the wall as rings
+    const ringMat = wet(pv.tex, { color: new THREE.Color(0xd98f80), transparent: true, opacity: 0.35 });
+    for (let i = 2; i < path.length - 2; i += 3) { const q = new THREE.Mesh(new THREE.TorusGeometry(r * 1.002, r * 0.025, 6, 20), ringMat); q.position.copy(path[i]); q.lookAt(path[i + 1]); pg.add(q); }
+    // mesentery
+    const mc = document.createElement('canvas'); mc.width = mc.height = 256; const g = mc.getContext('2d');
+    g.fillStyle = '#e8c27a'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(250,220,140,${0.3 + Math.random() * 0.4})`; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 10, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(150,25,35,.85)'; g.lineWidth = 2.5;
+    for (let k = 0; k < 6; k++) { const y = 20 + k * 42; g.beginPath(); g.moveTo(0, 128 + (y - 128) * 0.2); g.quadraticCurveTo(140, y, 256, y); g.stroke(); }
+    g.lineWidth = 1.5; for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(256, 20 + k * 36, 18, Math.PI / 2, Math.PI * 1.5); g.stroke(); }
+    const mt = new THREE.CanvasTexture(mc); mt.colorSpace = THREE.SRGBColorSpace;
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(len - d + back - 0.3, d * 2 - r * 0.6), new THREE.MeshPhysicalMaterial({ map: mt, roughness: 0.35, clearcoat: 0.7, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
+    sheet.rotation.x = -Math.PI / 2; sheet.position.set((len - d - back) / 2 - 0.15, -r * 0.2, 0); pg.add(sheet);
+  } else {
+    const body = mk(sphere, pmat, pg); body.scale.set(len / 2, pv.r, pv.r); body.position.x = len / 2;
+    const neck = mk(sphere, pmat, pg); neck.scale.set(0.8, pv.r * 0.6, pv.r * 0.6); neck.position.x = 0.4;
+  }
 
   // dissection targets
   const dis = def.dissect.map(d => {
@@ -345,16 +371,20 @@ export function buildWorld(scene, def, opts = {}) {
   // mesh (hernia)
   let meshObj = null, tackObjs = [];
   if (def.mesh) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'); g.fillStyle = 'rgba(240,248,255,0.55)'; g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = 'rgba(80,140,255,0.95)'; g.lineWidth = 2;
-    for (let i = 0; i <= 256; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
+    // knitted polypropylene: fine translucent white weave with blue orientation stripes
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'); g.clearRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(245,247,250,0.85)'; g.lineWidth = 1.1;
+    for (let i = -512; i <= 1024; i += 7) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 512); g.stroke(); g.beginPath(); g.moveTo(i, 512); g.lineTo(i + 256, 0); g.stroke(); }
+    g.fillStyle = 'rgba(240,244,248,0.18)'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(40,90,200,0.9)'; g.lineWidth = 3;
+    for (const y of [170, 342]) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
     const mt = new THREE.CanvasTexture(c); mt.colorSpace = THREE.SRGBColorSpace;
     meshObj = def.mesh.kind === 'ring'
       ? mk(new THREE.TorusGeometry(def.mesh.size[0] / 2, 0.16, 12, 48), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.7 }))
       : def.mesh.kind === 'patch'
         ? mk(new THREE.CircleGeometry(def.mesh.size[0] / 2, 40), wet('leaflet', { side: THREE.DoubleSide }))
-        : mk(new THREE.PlaneGeometry(def.mesh.size[0], def.mesh.size[1]), new THREE.MeshStandardMaterial({ map: mt, transparent: true, side: THREE.DoubleSide, roughness: 0.6 }));
+        : mk(new THREE.PlaneGeometry(def.mesh.size[0], def.mesh.size[1]), new THREE.MeshStandardMaterial({ map: mt, transparent: true, alphaTest: 0.05, depthWrite: false, side: THREE.DoubleSide, roughness: 0.55 }));
     meshObj.visible = false;
     tackObjs = def.tacks.map(p => {
       const m = mk(new THREE.TorusGeometry(0.22, 0.06, 8, 16), new THREE.MeshStandardMaterial({ color: 0x3355ff, roughness: 0.3, metalness: 0.2 }));
@@ -657,7 +687,7 @@ export function buildWorld(scene, def, opts = {}) {
       meshObj.visible = !!s.mesh && s.mesh.in;
       if (s.mesh) {
         meshObj.position.fromArray(s.mesh.pos);
-        meshObj.lookAt(s.mesh.placed ? meshObj.position.clone().add(VA(def.defect.n)) : meshObj.position.clone().add(V(0, 1, 0.4)));
+        meshObj.lookAt(s.mesh.placed ? meshObj.position.clone().add(VA(def.defect.n)) : meshObj.position.clone().add(V(0, 1, 0)));
       }
       tackObjs.forEach((m, i) => (m.visible = !!(s.tacks && s.tacks[i])));
     }
