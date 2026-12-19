@@ -32,7 +32,7 @@ const ELECTRODES = [
 ];
 function runECG({ p, o }, env) {
   const ph = physio(p.scenario), heart = new Heart(ph.rhythm === 'vf' ? 'vf' : ph.rhythm, ph.hr, p.id.length + 3);
-  env.head('12-LEAD ECG', p.name);
+  env.head('12-lead ECG', p.name);
   env.main.innerHTML = `<div class="xr"><div class="xrview dvbody">${bodySvg(ELECTRODES.map(([k, , x, y], i) => `<g class="el" data-i="${i}"><circle cx="${x}" cy="${y}" r="9"/><text x="${x}" y="${y + 3.5}">${k}</text></g>`).join(''))}
       <canvas id="ecgLive" class="ecglive"></canvas></div>
     <div class="xrpanel"><div class="tech" id="ecgStep"></div>
@@ -91,7 +91,7 @@ function runMonitor({ p, o }, env) {
   const S = { rhythm: ph.rhythm, hr: ph.hr, sys: ph.bp[0], dia: ph.bp[1], spo2: ph.spo2, rr: ph.rr, arrest: !!ph.arrest, pads: 0, energy: 200, charge: 0, charging: false, sync: false, cpr: [], shocks: 0, adr: 0, log: [], t0: now(), rosc: false, nibp: null, pace: false };
   const heart = new Heart(S.rhythm, S.hr, 7);
   const log = (t) => { S.log.push(`${hhmmss(now() - S.t0)}  ${t}`); $('mLog').innerHTML = S.log.slice(-7).map(esc).join('<br>'); };
-  env.head('MONITOR · DEFIBRILLATOR', p.name);
+  env.head('Monitor and defibrillator', p.name);
   env.main.innerHTML = `<div class="mon">
     <div class="monscreen">
       <div class="mrow"><canvas id="mEcg"></canvas><div class="mnum g"><small>HR</small><b id="mHR"></b><i id="mRhy"></i></div></div>
@@ -205,7 +205,7 @@ const LSITES = [['ra', 'Right upper', 118, 150], ['la', 'Left upper', 182, 150],
 const HEARD = { heart: ['Normal S1 S2', 'Murmur', 'Split S2', 'Irregular', 'Quiet / muffled'], lung: ['Normal breath sounds', 'Crackles', 'Wheeze', 'Reduced / absent'] };
 function runSteth({ p, o }, env) {
   const ph = physio(p.scenario), heart = new Heart(ph.rhythm === 'vf' ? 'asystole' : ph.rhythm, ph.hr, 5);
-  env.head('STETHOSCOPE', p.name);
+  env.head('Stethoscope', p.name);
   env.main.innerHTML = `<div class="xr"><div class="xrview dvbody">
       ${bodySvg([...HSITES.map(([k, , x, y]) => `<g class="ss h" data-k="${k}"><circle cx="${x}" cy="${y}" r="9"/></g>`), ...LSITES.map(([k, , x, y]) => `<g class="ss l" data-k="${k}"><circle cx="${x}" cy="${y}" r="11"/></g>`)].join(''))}
       <div class="sthint" id="stHint">Headphones on. Press and hold a spot to listen.</div></div>
@@ -284,7 +284,7 @@ function lungSound(ph, site) {
 // ============================ GLUCOMETER ============================
 function runGluc({ p, o }, env) {
   const glu = Math.round((makeLabs(p.scenario, ['GLU']).GLU) || 96);
-  env.head('GLUCOMETER', p.name);
+  env.head('Glucometer', p.name);
   env.main.innerHTML = `<div class="xr"><div class="xrview gluc"><div class="meter"><div class="mscr" id="gScr">----</div><div class="slot" id="gSlot"></div><div class="strip" id="gStrip"></div></div>
       <div class="finger" id="gFing"><div class="drop" id="gDrop"></div></div></div>
     <div class="xrpanel"><div class="tech" id="gStep"></div>
@@ -312,7 +312,7 @@ function runGluc({ p, o }, env) {
 function runVent({ p, o }, env) {
   const ph = physio(p.scenario);
   const V = { mode: 'VC', tv: 450, rr: 14, peep: 5, fio2: 40, sevo: 0, on: false, spo2: ph.spo2, etco2: 38, ppk: 0, mac: 0, alarms: [] };
-  env.head('VENTILATOR · ANESTHESIA', p.name);
+  env.head('Ventilator and anesthesia machine', p.name);
   const knob = (k, label, unit) => `<div class="knob"><div class="kv"><span id="v_${k}"></span><small>${label}${unit ? ' (' + unit + ')' : ''}</small></div><div class="kb"><button data-k="${k}" data-d="-1">−</button><button data-k="${k}" data-d="1">+</button></div></div>`;
   env.main.innerHTML = `<div class="xr"><div class="xrview vent"><div class="vnums"><div><small>Ppeak</small><b id="vP"></b><i>cmH₂O</i></div><div><small>Vte</small><b id="vV"></b><i>mL</i></div><div><small>SpO₂</small><b id="vS"></b><i>%</i></div><div><small>EtCO₂</small><b id="vE"></b><i>mmHg</i></div><div><small>MAC</small><b id="vM"></b><i>sevo</i></div></div>
       <canvas id="vPw"></canvas><canvas id="vFw"></canvas><canvas id="vCw"></canvas><div class="valarm" id="vA"></div></div>
@@ -362,7 +362,7 @@ function runVent({ p, o }, env) {
 // ============================ INFUSION PUMP ============================
 function runPump({ p, o }, env) {
   const ord = INFUSIONS[o.drug] || INFUSIONS.saline;
-  env.head('INFUSION PUMP', p.name);
+  env.head('Infusion pump', p.name);
   env.main.innerHTML = `<div class="xr"><div class="xrview pumpv"><div class="pump"><div class="pscr"><div class="pl1" id="pL1"></div><div class="pbig" id="pBig"></div><div class="pl2" id="pL2"></div></div>
       <div class="pkeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '·'].map(k => `<button data-key="${k}">${k}</button>`).join('')}</div></div>
       <div class="bag" id="pBag"><div class="fluid" id="pFl"></div><span>${esc(ord.label)}</span></div></div>
@@ -429,7 +429,7 @@ const LESION = { ulcer: { kind: 'egd', at: 44, ang: 2.2, label: 'Ulcer with a vi
 function runScope({ p, o }, env, kind) {
   const C = CASES[p.scenario] || {}, les = Object.values(LESION).find(l => l.kind === kind && (C.scope || {})[kind] && LESION[(C.scope || {})[kind]] === l) || null;
   const segs = SEGS[kind], END = segs[segs.length - 1][0];
-  env.head(kind === 'egd' ? 'GASTROSCOPE' : 'COLONOSCOPE', p.name);
+  env.head(kind === 'egd' ? 'Gastroscope' : 'Colonoscope', p.name);
   env.main.innerHTML = `<div class="xr"><div class="xrview" id="scV" style="touch-action:none"><canvas id="scC"></canvas><div class="xrhud" id="scH"></div></div>
     <div class="xrpanel"><div class="tech" id="scStep">Drag on the picture to steer toward the dark opening. Hold ADVANCE to push the scope in.</div>
       <div class="kvrow"><span>Position</span><b id="scPos"></b></div><div class="kvrow"><span>Depth</span><b id="scD"></b></div>
@@ -514,7 +514,7 @@ function tri(c, x, y, r) { for (let i = 0; i <= 3; i++) { const a = -Math.PI / 2
 // ======================= OPHTHALMOSCOPE / OTOSCOPE =======================
 function runEyeEar({ p, o }, env, kind) {
   const ph = physio(p.scenario), C = CASES[p.scenario] || {}, finding = kind === 'eye' ? ph.eye : (C.ear || ph.ear);
-  env.head(kind === 'eye' ? 'OPHTHALMOSCOPE' : 'OTOSCOPE', p.name);
+  env.head(kind === 'eye' ? 'Ophthalmoscope' : 'Otoscope', p.name);
   env.main.innerHTML = `<div class="xr"><div class="xrview" id="eV" style="touch-action:none;background:#000"><canvas id="eC"></canvas><div class="xrhud" id="eH"></div></div>
     <div class="xrpanel"><div class="tech">${kind === 'eye' ? 'Dim the lights. Drag to look around the back of the eye and find the optic disc.' : 'Pull the ear up and back, then drag to look down the canal to the ear drum.'}</div>
       <div class="knob"><div class="kv"><span id="eF">0</span><small>Focus (dioptres)</small></div><div class="kb"><button id="eFm">−</button><button id="eFp">+</button></div></div>

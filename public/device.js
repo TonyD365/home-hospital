@@ -40,14 +40,23 @@ const DEV_BLURB = {
   mri_head: 'T1, T2 and FLAIR scans. Metal check first, and the patient must keep still.',
 };
 const isDev = m => m in DEVICES || m === 'mri';
+const MODE_INFO = {
+  xray: ['xray', 'X-ray machine', 'Lay the iPad over the body part and take the picture.'],
+  us: ['us', 'Ultrasound', 'Gel on, slide the probe, freeze and save the pictures.'],
+  ct: ['ct', 'CT scanner', 'The patient lies still while the scanner takes slices.'],
+  mri: ['mri', 'MRI scanner', DEV_BLURB.mri_head],
+  blood: ['blood', 'Blood draw', 'Tourniquet, find the vein, fill the tubes.'],
+};
+const DEPTS = [['Imaging', ['xray', 'us', 'ct', 'mri']], ['Heart', ['ecg', 'mon', 'steth']], ['On the ward', ['blood', 'gluc', 'pump', 'eye', 'ear']], ['Theatre and intensive care', ['vent']], ['Endoscopy', ['egd', 'colon']]];
+function waitingFor(m) { const keep = mode; mode = m; const n = pending().length; mode = keep; return n; }
 function renderModes() {
-  $('title').textContent = 'EXAM DEVICE'; $('sub').textContent = '';
-  $('main').innerHTML = `<div class="modes allow-scroll">
-    <button data-m="xray">${icon('xray', 34)}<b>X-ray machine</b><small>Lay the iPad over the body part and take the picture.</small></button>
-    <button data-m="blood">${icon('blood', 34)}<b>Blood draw</b><small>Tourniquet, find the vein, fill the tubes, send to the lab.</small></button>
-    <button data-m="us">${icon('us', 34)}<b>Ultrasound (B-scan)</b><small>Put on gel, slide the probe over the belly to find the problem, freeze and save pictures.</small></button>
-    <button data-m="ct">${icon('ct', 34)}<b>CT scanner</b><small>Patient lies still, the iPad goes on the body part, the scanner takes slices through the body.</small></button>
-    ${Object.entries(DEVICES).filter(([k]) => !k.startsWith('mri_') || k === 'mri_head').map(([k, d]) => `<button data-m="${k.startsWith('mri_') ? 'mri' : k}">${icon(d.icon, 34)}<b>${k.startsWith('mri_') ? 'MRI scanner' : d.label}</b><small>${DEV_BLURB[k] || ''}</small></button>`).join('')}</div>`;
+  $('title').textContent = 'Exam devices'; $('sub').textContent = '';
+  const row = m => {
+    const [ic, name, blurb] = MODE_INFO[m] || [DEVICES[m].icon, DEVICES[m].label, DEV_BLURB[m] || ''];
+    const n = waitingFor(m);
+    return `<button class="eq" data-m="${m}"><span class="eq-ic">${icon(ic, 26)}</span><span class="eq-t"><b>${name}</b><small>${blurb}</small></span>${n ? `<span class="eq-n">${n} waiting</span>` : ''}</button>`;
+  };
+  $('main').innerHTML = `<div class="room allow-scroll">${DEPTS.map(([d, ms]) => `<section class="dept"><h2>${d}</h2><div class="eqs">${ms.map(row).join('')}</div></section>`).join('')}</div>`;
   $('main').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; renderWorklist(); });
 }
 function pending() {
@@ -58,9 +67,8 @@ function pending() {
 const QPARTS = { xray: XRAY_PARTS, us: US_PARTS, ct: CT_PARTS, mri: { mri_head: DEVICES.mri_head, mri_abdomen: DEVICES.mri_abdomen }, pump: INFUSIONS, blood: { full: { label: 'Full panel' }, cbc: { label: 'Blood count (CBC)' } } };
 function renderWorklist() {
   if (!mode) return renderModes();
-  const MN = { xray: ['X-RAY', 'X-ray'], blood: ['PHLEBOTOMY', 'blood test'], us: ['ULTRASOUND', 'ultrasound'], ct: ['CT', 'CT'], mri: ['MRI', 'MRI'] }[mode] || [DEVICES[mode].label.toUpperCase(), DEVICES[mode].label];
-  $('title').textContent = MN[0] + ' · WORKLIST';
-  $('sub').textContent = '';
+  const MN = { xray: ['X-ray', 'X-ray'], blood: ['PHLEBOTOMY', 'blood test'], us: ['Ultrasound', 'ultrasound'], ct: ['CT', 'CT'], mri: ['MRI', 'MRI'] }[mode] || [DEVICES[mode].label.toUpperCase(), DEVICES[mode].label];
+  $('title').textContent = MN[0]; $('sub').textContent = 'Waiting list';
   const L = pending();
   $('main').innerHTML = `<div class="wl allow-scroll">${L.map(({ p, o }) => `<button class="wli" data-o="${o.id}">
       <div class="big">${icon(o.type === 'dev' ? (DEVICES[o.part] || {}).icon || 'dot' : mode === 'xray' ? (XRAY_PARTS[o.part] || {}).icon || 'xray' : mode === 'us' ? 'us' : mode === 'ct' ? 'ct' : 'blood', 30)}</div><h3>${esc(o.label)}</h3>
@@ -115,7 +123,7 @@ function runXray({ p, o }) {
   const finding = (CASES[p.scenario] || CASES.healthy).xray[o.part] || '';
   xr.setPart(o.part, finding);
   let kv = 70, mi = 6, state = 'pos', shot = null, motion = 0;
-  $('title').textContent = 'X-RAY'; $('sub').textContent = `${p.name} · ${P.label}`;
+  $('title').textContent = 'X-ray'; $('sub').textContent = `${p.name} · ${P.label}`;
   $('main').innerHTML = `<div class="xr"><div class="xrview" id="xv"><canvas id="xc"></canvas><div class="lf" id="lf"></div><div class="xraybeam" id="beam"></div>
       <div class="xrhud" id="xh"></div></div>
     <div class="xrpanel">
@@ -184,7 +192,7 @@ function runXray({ p, o }) {
 // ======================= ULTRASOUND =======================
 function runUS({ p, o }) {
   const P = US_PARTS[o.part] || US_PARTS.ruq, finding = ((CASES[p.scenario] || CASES.healthy).us || {})[o.part] || '';
-  $('title').textContent = 'ULTRASOUND'; $('sub').textContent = `${p.name} · ${P.label}`;
+  $('title').textContent = 'Ultrasound'; $('sub').textContent = `${p.name} · ${P.label}`;
   $('main').innerHTML = `<div class="xr"><div class="xrview" id="uv" style="touch-action:none"><canvas id="uc"></canvas><div class="xrhud" id="uh"></div></div>
     <div class="xrpanel">
       <div class="tech" id="ustep"></div>
@@ -242,7 +250,7 @@ function runUS({ p, o }) {
 function runCT({ p, o }) {
   const P = CT_PARTS[o.part] || CT_PARTS.abdomen, finding = ((CASES[p.scenario] || CASES.healthy).ct || {})[o.part] || '';
   const seed = Math.floor(Math.random() * 1e6), vol = new CTVolume(o.part, finding, seed);
-  $('title').textContent = 'CT SCANNER'; $('sub').textContent = `${p.name} · ${P.label}`;
+  $('title').textContent = 'CT scanner'; $('sub').textContent = `${p.name} · ${P.label}`;
   $('main').innerHTML = `<div class="xr"><div class="xrview" id="cv" style="display:grid;place-items:center">
       <div id="gantry" style="position:relative;width:min(70vw,60vh);aspect-ratio:1;border-radius:50%;border:28px solid #dfe5ea;box-shadow:0 0 0 6px #9aa6b0 inset,0 10px 40px #0008;display:grid;place-items:center;background:#05080a">
         <canvas id="cc" style="width:78%;aspect-ratio:1;image-rendering:auto;border-radius:6px"></canvas>
@@ -299,7 +307,7 @@ function runBlood({ p, o }) {
   const tubes = full ? [['lavender', '#9b7bd6', 'CBC'], ['gold', '#e0b020', 'Chemistry'], ['blue', '#4aa3e8', 'Clotting']] : [['lavender', '#9b7bd6', 'CBC']];
   const STEPS = ['Confirm patient identity', 'Apply the tourniquet', 'Clean the site', 'Insert the needle into the vein', 'Fill the tubes', 'Release the tourniquet', 'Remove needle & press gauze', 'Label & send to lab'];
   let st = 0, clean = 0, attempts = 0, fill = tubes.map(() => 0), cur = 0, pressT = 0, needle = null, tq = false, holding = false;
-  $('title').textContent = 'BLOOD DRAW'; $('sub').textContent = `${p.name} · ${o.label}`;
+  $('title').textContent = 'Blood draw'; $('sub').textContent = `${p.name} · ${o.label}`;
   $('main').innerHTML = `<div class="bd"><div class="bdview" id="bv"><canvas id="bc"></canvas></div>
     <div class="bdpanel"><div id="bsteps"></div><div class="bmsg" id="bmsg"></div>
     <div class="tubes" id="tubes">${tubes.map((t, i) => `<div class="tube" data-i="${i}"><div class="lvl"></div><div class="cap" style="background:${t[1]}"></div></div>`).join('')}</div>
