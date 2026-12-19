@@ -949,7 +949,7 @@ function toast(text, kind = '') {
 function finish(ok, why) {
   if (G.over) return;
   if (ok && clin && !G.signedOut) { G.signedOut = true; G.over = true; unlockPointer(); clin.signOut(() => { G.over = false; finish(true, why); }); return; }
-  G.over = true; document.getElementById('team')?.remove(); document.querySelectorAll('.preop').forEach(e => e.remove()); orStop(); ok ? sfx.done() : sfx.fail(); unlockPointer();
+  G.over = true; document.getElementById('team')?.remove(); document.getElementById('evBanner')?.remove(); document.querySelectorAll('.preop').forEach(e => e.remove()); orStop(); ok ? sfx.done() : sfx.fail(); unlockPointer();
   const timePen = Math.max(0, (G.surgEnd || G.time) - G.setupT - 240) * 0.8;
   const score = Math.max(0, Math.round(1000 - timePen - G.penalty - G.bloodLoss * 0.3 - G.wrong * 40));
   const grade = !ok ? 'F' : score > 900 ? 'S' : score > 780 ? 'A' : score > 620 ? 'B' : score > 450 ? 'C' : 'D';
@@ -994,7 +994,7 @@ function start(id) {
   if (!booking || booking.o.part !== id) booking = booking && booking.o.part === id ? booking : null;
   reset(id);
   $('start').classList.remove('show');
-  clin = createClinical({ def, patient: booking && booking.p, toast, msgOut, beep, onAbort: (why) => finish(false, why) });
+  clin = createClinical({ def, patient: booking && booking.p, toast, msgOut, beep, onAbort: (why) => finish(false, why), beginner: () => G && G.beginner });
   if (clin.C.perforated) G.blood = 0.35;
   clin.preop(() => begin(id));
 }

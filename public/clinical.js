@@ -23,7 +23,7 @@ const ABX = [
   ['none', 'No antibiotic'], ['cefaz', 'Cefazolin 2 g IV'], ['cefaz-metro', 'Cefazolin 2 g IV + metronidazole 500 mg IV'], ['vanc', 'Vancomycin 1 g IV'],
 ];
 
-export function createClinical({ def, patient, toast, msgOut, beep, onAbort }) {
+export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beginner = () => true }) {
   const cf = { ...DEFAULT, ...(CLIN[def.id] || {}) };
   const C = {
     t: 0, choices: {}, checklist: [], signOut: [],
@@ -122,11 +122,24 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort }) {
     else if (a === 'blood') { C.prbc += 2; say('Get blood in'); log('Anaesthetist: 2 units of red cells running.'); }
     else if (a === 'convert') { C.converted = true; say('Converting to open'); log('Converting to open surgery.', 'warn'); onAbort('Converted to open surgery', true); }
     for (const ev of C.events) if (!ev.done && ev.fix && ev.fix(a)) { ev.done = true; ev.resp = C.t - ev.t0; log(`${ev.name}: resolved after ${Math.round(ev.resp)} s.`, 'good'); }
+    banner();
     beep(880, 0.05);
   }
 
   // ---------------- events ----------------
-  const ev = (name, fix, extra = {}) => { const e = { name, t0: C.t, fix, done: false, ...extra }; C.events.push(e); log(`⚠ ${name}`, 'bad'); beep(440, 0.4); return e; };
+  const HOW = {
+    vagal: 'Heart rate is falling. Press T: release the pneumoperitoneum, or give atropine 0.5 mg.',
+    co2: 'CO₂ is building up. Press T: increase ventilation or lower the insufflation pressure.',
+    shock: 'Blood pressure is collapsing. Press T: transfuse and control the bleeding.',
+  };
+  function banner() {
+    let el = document.getElementById('evBanner');
+    const open = C.events.filter(e => !e.done);
+    if (!open.length) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'evBanner'; document.body.appendChild(el); el.onclick = () => teamPanel(); }
+    el.innerHTML = open.map(e => `<div><b>${e.name}</b>${beginner() && HOW[e.kind] ? `<span>${HOW[e.kind]}</span>` : ''}</div>`).join('');
+  }
+  const ev = (name, fix, extra = {}) => { const e = { name, t0: C.t, fix, done: false, ...extra }; C.events.push(e); log(`⚠ ${name}`, 'bad'); beep(440, 0.4); banner(); return e; };
   let vagalArmed = Math.random() < 0.4;
 
   // ---------------- physiology (runs every frame) ----------------
