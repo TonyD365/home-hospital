@@ -340,4 +340,4 @@ body.bedside .overlay button{background:#e8ebe7;color:#1f2a2b;border:0;border-bo
 #log{color:#b5cbc3}#log div{border-bottom-color:rgba(255,255,255,.06)!important}
 #reqs:empty::after{color:#8fb0a6}
 
-html[lang=zh] #reqs:empty::after,body.zh #reqs:empty::after{content:"医生暂时没有要求"}
+html[lang|=zh] #reqs:empty::after,body.zh #reqs:empty::after{content:"医生暂时没有要求"}
