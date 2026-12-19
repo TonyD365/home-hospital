@@ -481,7 +481,9 @@ function onTrackpad(list) {
     // recent size history: the finger that is pushing is the one whose contact is growing right now
     const tn = performance.now();
     f.hist = (old && old.hist || []).filter(h => tn - h.t < 300); f.hist.push({ t: tn, s: f.size });
-    if (!f.down && !forceSeen && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
+    // pad already clicked down by one hand: another finger pushing in now counts as its own press
+    if (!f.down && forceSeen && forceStep && f.hist.length > 2 && 'LRM'.includes(f.hand) && f.size - Math.min(...f.hist.map(h => h.s)) > 0.3) { f.down = true; tpPress(f.hand); }
+    else if (!f.down && !forceSeen && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
     else if (f.down && f.size < f.base * 1.3) f.down = false;
   }
   tpF.clear(); for (const [k, v] of now) tpF.set(k, v);
@@ -516,9 +518,9 @@ document.addEventListener('webkitmouseforcechanged', e => {
   forceSeen = true;
   const F = e.webkitForce || 0;
   // each new step of about half a click while already pressed = another finger joining in
-  const level = F < 0.9 ? 0 : 1 + Math.floor((F - 1) / 0.5);
-  if (level > forceStep) for (const f of pressingFingers().slice(0, level - forceStep)) { f.down = true; tpPress(f.hand); }
-  if (F < 0.5) { forceStep = 0; for (const f of tpF.values()) f.down = false; } else forceStep = Math.max(forceStep, level);
+  // pad clicks: every finger that is pushing at that moment presses its own zone (two hands = two presses)
+  if (F >= 0.9 && !forceStep) { forceStep = 1; for (const f of pressingFingers()) { f.down = true; tpPress(f.hand); } }
+  if (F < 0.5) { forceStep = 0; for (const f of tpF.values()) f.down = false; }
   force = F;
 });
 function tpPress(zone) {
