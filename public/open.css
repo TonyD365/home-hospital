@@ -34,3 +34,4 @@ body.open.tp #tpMap { display: grid; }
 .card.report .log { max-height: 220px; overflow-y: auto; font-size: 12.5px; background: #161c1e; border-radius: 8px; padding: 8px; }
 .card.report .log div span { display: inline-block; width: 48px; color: #7f8b8f; }
 @media (max-width: 1000px) { .hand.r { right: 22px; bottom: 70px; } }
+body.open #viewer::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 62% 58% at 38% 50%, transparent 55%, rgba(0,0,0,.55) 100%); }

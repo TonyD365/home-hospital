@@ -19,7 +19,9 @@ const ASIS = V(-2.67, 0, 1.67), UMB = V(5.33, 0, -3.33);
 const MCB = ASIS.clone().lerp(UMB, 1 / 3);                     // McBurney's point (≈ origin)
 const EO_DIR = V(1, 0, 1.25).normalize();                      // external oblique fibres: "hands in pockets", inferomedial
 const IO_DIR = V(1.25, 0, -1).normalize();                     // internal oblique runs roughly across them
-const Y = { skin: 0, fat: -0.9, eo: -1.0, mus: -1.45, per: -1.6, cav: -3.0 };
+// top of each layer; each one is as thick as the gap to the next (skin 2.5 mm, fat 7 mm, aponeurosis 1 mm, muscle 5.5 mm)
+const Y = { skin: 0, fat: -0.25, eo: -0.95, mus: -1.05, per: -1.6, cav: -3.0 };
+const BOT = { skin: -0.25, fat: -0.95, eo: -1.05, mus: -1.6, per: -1.68 };
 const LAYERS = ['skin', 'fat', 'eo', 'mus', 'per'];
 const LAYER_NAME = { skin: 'skin', fat: 'subcutaneous fat', eo: 'external oblique aponeurosis', mus: 'internal oblique and transversus', per: 'peritoneum' };
 
@@ -132,28 +134,72 @@ const MAT = {
   mus: { roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.2 },
   per: { roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.15, transparent: true, opacity: 0.92 },
 };
+const PORES = canvasTex((g, r) => { g.fillStyle = '#808080'; g.fillRect(0, 0, r, r); for (let i = 0; i < r * r / 30; i++) { const v = 90 + rnd() * 80 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(rnd() * r, rnd() * r, 1.4, 1.4); } for (let i = 0; i < 70; i++) { g.strokeStyle = 'rgba(60,60,60,.35)'; g.lineWidth = 1; g.beginPath(); const y = rnd() * r; g.moveTo(0, y); g.bezierCurveTo(r * 0.3, y + (rnd() - 0.5) * 20, r * 0.6, y + (rnd() - 0.5) * 20, r, y + (rnd() - 0.5) * 20); g.stroke(); } });
+PORES.t.colorSpace = THREE.NoColorSpace;
+const BUMP = { skin: [PORES.t, 0.6], fat: [FAT.t, 2.2], eo: [EO.t, 0.6], mus: [MUS.t, 1.6], per: [PER.t, 0.4] };
 for (const k of LAYERS) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(SZ, SZ), new THREE.MeshPhysicalMaterial({ map: TEX[k].t, alphaMap: MASK[k].t, alphaTest: 0.5, ...MAT[k] }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(SZ, SZ), new THREE.MeshPhysicalMaterial({ map: TEX[k].t, alphaMap: MASK[k].t, alphaTest: 0.5, bumpMap: BUMP[k][0], bumpScale: BUMP[k][1], ...MAT[k] }));
   m.rotation.x = -Math.PI / 2; m.position.y = Y[k]; m.receiveShadow = true; m.castShadow = k === 'skin'; field.add(m); LMESH[k] = m;
 }
-// wound walls: a dark-red rim drawn under each opening so the cut edges read as thick tissue
-const rimMat = new THREE.MeshStandardMaterial({ color: 0x7a2a20, roughness: 0.5 });
+// wound walls: the cut face of every layer, so the wound has real depth
+function wallTex(draw) { const T = canvasTex(draw, 256); T.t.wrapS = T.t.wrapT = THREE.RepeatWrapping; return T.t; }
+const WALL_TEX = {
+  skin: wallTex((g, r) => { const gr = g.createLinearGradient(0, 0, 0, r); gr.addColorStop(0, '#b77a5e'); gr.addColorStop(0.08, '#f2d4c8'); gr.addColorStop(0.7, '#e7b6a6'); gr.addColorStop(1, '#d9a35a'); g.fillStyle = gr; g.fillRect(0, 0, r, r); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(170,40,40,${rnd() * 0.25})`; g.fillRect(rnd() * r, r * 0.1 + rnd() * r * 0.8, 1.5, 3); } }),
+  fat: wallTex((g, r) => { g.fillStyle = '#e2b94c'; g.fillRect(0, 0, r, r); for (let i = 0; i < 260; i++) { const x = rnd() * r, y = rnd() * r, R = 6 + rnd() * 12; const gg = g.createRadialGradient(x - R * 0.3, y - R * 0.3, 1, x, y, R); gg.addColorStop(0, 'rgba(255,236,150,.95)'); gg.addColorStop(1, 'rgba(205,150,50,.9)'); g.fillStyle = gg; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); } for (let i = 0; i < 25; i++) { g.strokeStyle = 'rgba(160,30,30,.55)'; g.lineWidth = 1.2; g.beginPath(); let x = rnd() * r, y = rnd() * r; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 30; y += (rnd() - 0.5) * 30; g.lineTo(x, y); } g.stroke(); } }),
+  eo: wallTex((g, r) => { g.fillStyle = '#eeece4'; g.fillRect(0, 0, r, r); for (let i = 0; i < r; i += 3) { g.fillStyle = `rgba(190,190,185,${0.3 + rnd() * 0.3})`; g.fillRect(i, 0, 1, r); } }),
+  mus: wallTex((g, r) => { g.fillStyle = '#8e2622'; g.fillRect(0, 0, r, r); for (let i = 0; i < r; i += 2) { g.fillStyle = `rgba(${150 + rnd() * 60},${30 + rnd() * 30},${30 + rnd() * 20},.6)`; g.fillRect(0, i, r, 1); } for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(240,235,225,.5)'; g.fillRect(0, rnd() * r, r, 1.5); } }),
+  per: wallTex((g, r) => { g.fillStyle = '#d6b0a6'; g.fillRect(0, 0, r, r); }),
+};
+const WALL = {};
+for (const k of ['skin', 'fat', 'eo', 'mus', 'per']) {
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhysicalMaterial({ map: WALL_TEX[k], roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.18, side: THREE.DoubleSide }));
+  m.receiveShadow = true; m.visible = false; WALL[k] = m;
+}
+function buildWall(k) {
+  const m = WALL[k], c = S.cuts[k], w = halfOpen(k);
+  if (c.length < 2 || w < 0.1) { m.visible = false; return; }
+  let a = c[0], b = c[0]; for (const p of c) if (p.distanceTo(a) > b.distanceTo(a)) b = p;
+  const d = b.clone().sub(a); if (d.length() < 0.05) d.set(1, 0, 0); d.normalize(); const n = V(-d.z, 0, d.x), N = 16, out = [];
+  for (let i = 0; i <= N; i++) { const t = -Math.PI / 2 + Math.PI * i / N; out.push(b.clone().addScaledVector(d, Math.cos(t) * w).addScaledVector(n, Math.sin(t) * w)); }
+  for (let i = 0; i <= N; i++) { const t = Math.PI / 2 + Math.PI * i / N; out.push(a.clone().addScaledVector(d, Math.cos(t) * w).addScaledVector(n, Math.sin(t) * w)); }
+  out.push(out[0]);
+  const pos = [], uv = [], idx = []; let L = 0; const y0 = Y[k] + 0.001, y1 = BOT[k], bulge = k === 'fat' || k === 'mus' ? 0.12 : 0.03;
+  out.forEach((p, i) => {
+    if (i) L += p.distanceTo(out[i - 1]);
+    const cdir = p.clone().sub(a.clone().lerp(b, 0.5)).setY(0).normalize();
+    for (let j = 0; j <= 4; j++) { const f = j / 4, bl = Math.sin(f * Math.PI) * bulge; const q = p.clone().addScaledVector(cdir, -bl); pos.push(q.x, y0 + (y1 - y0) * f, q.z); uv.push(L / 2, f); }
+  });
+  for (let i = 0; i < out.length - 1; i++) for (let j = 0; j < 4; j++) { const A = i * 5 + j, B = A + 5; idx.push(A, B, A + 1, A + 1, B, B + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  m.geometry.dispose(); m.geometry = g; m.visible = true;
+}
+for (const k of ['skin', 'fat', 'eo', 'mus', 'per']) field.add(WALL[k]);
 // abdominal cavity: dark recess with the caecum and the appendix in it
 const cav = new THREE.Mesh(new THREE.PlaneGeometry(SZ, SZ), new THREE.MeshStandardMaterial({ color: 0x3a1714, roughness: 0.7 }));
 cav.rotation.x = -Math.PI / 2; cav.position.y = Y.cav - 0.6; field.add(cav);
-function tubeMesh(pts, r, color, rough = 0.35) {
-  const curve = new THREE.CatmullRomCurve3(pts); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, r, 16, false), new THREE.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.7, clearcoatRoughness: 0.2 }));
+function serosa(base, vessel, fibrin) {
+  const T = canvasTex((g, r) => {
+    g.fillStyle = base; g.fillRect(0, 0, r, r);
+    for (let i = 0; i < 60; i++) { g.strokeStyle = vessel; g.lineWidth = 0.6 + rnd() * 1.8; g.beginPath(); let x = rnd() * r, y = rnd() * r; g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (rnd() - 0.5) * 22; y += 4 + rnd() * 14; g.lineTo(x, y); } g.stroke(); }
+    if (fibrin) for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(235,220,170,${0.35 + rnd() * 0.4})`; g.beginPath(); g.ellipse(rnd() * r, rnd() * r, 4 + rnd() * 14, 2 + rnd() * 6, rnd() * 3, 0, 7); g.fill(); }
+  }, 256);
+  T.t.wrapS = T.t.wrapT = THREE.RepeatWrapping; return T.t;
+}
+const SEROSA = { caecum: serosa('#c98a7c', 'rgba(150,25,40,.6)', false), appx: serosa('#c24a40', 'rgba(110,10,20,.8)', true) };
+SEROSA.appx.repeat.set(3, 1); SEROSA.caecum.repeat.set(2, 1);
+function tubeMesh(pts, r, color, rough = 0.35, map = null) {
+  const curve = new THREE.CatmullRomCurve3(pts); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, r, 16, false), new THREE.MeshPhysicalMaterial({ color: map ? 0xffffff : color, map, bumpMap: map, bumpScale: 0.8, roughness: rough, clearcoat: 0.9, clearcoatRoughness: 0.15 }));
   m.castShadow = m.receiveShadow = true; return m;
 }
-const caecum = tubeMesh([V(-4, Y.cav, 4), V(-1.5, Y.cav + 0.2, 1.5), V(0.5, Y.cav + 0.1, -1.5), V(1.5, Y.cav, -4)], 1.5, 0xd7a79a);
+const caecum = tubeMesh([V(-4, Y.cav, 4), V(-1.5, Y.cav + 0.2, 1.5), V(0.5, Y.cav + 0.1, -1.5), V(1.5, Y.cav, -4)], 1.5, 0xd7a79a, 0.35, SEROSA.caecum);
 field.add(caecum);
 for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 14), caecum.material); s.scale.set(1, 0.8, 0.9); s.position.set(-3 + i * 1.6, Y.cav + 0.4, 3 - i * 2.4); field.add(s); }
-const taenia = tubeMesh([V(-3.4, Y.cav + 1.5, 3.6), V(-1.2, Y.cav + 1.6, 1.0), V(0.6, Y.cav + 1.55, -1.5)], 0.18, 0xeadbc8);
+const taenia = tubeMesh([V(-3.4, Y.cav + 1.5, 3.6), V(-1.2, Y.cav + 1.6, 1.0), V(0.6, Y.cav + 1.55, -1.5)], 0.11, 0xd9b8a6);
 field.add(taenia);
 // appendix: inflamed, turgid, with a fatty mesoappendix carrying the appendicular artery
 const appx = new THREE.Group(); field.add(appx);
 const APPX_IN = [V(0.4, Y.cav + 0.9, 0.2), V(1.6, Y.cav + 1.1, 1.0), V(2.6, Y.cav + 1.05, 2.0), V(3.0, Y.cav + 0.9, 3.1)];
-const appxTube = tubeMesh(APPX_IN.map(p => p.clone()), 0.45, 0xc4524a, 0.3); appx.add(appxTube);
+const appxTube = tubeMesh(APPX_IN.map(p => p.clone()), 0.45, 0xc4524a, 0.3, SEROSA.appx); appx.add(appxTube);
 const tip = new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 12), appxTube.material); tip.position.copy(APPX_IN[3]); appx.add(tip);
 const meso = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhysicalMaterial({ color: 0xe8c45e, roughness: 0.35, clearcoat: 0.5, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
 appx.add(meso);
@@ -207,6 +253,7 @@ function addBleeder(p, layer, rate) {
   S.bleeders.push({ p: p.clone().setY(Y[layer]), layer, rate, on: true, m, r: 0.05 });
 }
 const steel = new THREE.MeshStandardMaterial({ color: 0xd7dbde, metalness: 0.75, roughness: 0.3, envMapIntensity: 2.5 });
+const gold = new THREE.MeshStandardMaterial({ color: 0xd9b25a, metalness: 0.9, roughness: 0.3 });
 const tieMat = new THREE.MeshStandardMaterial({ color: 0xd9d2b8, roughness: 0.6 });
 const nylon = new THREE.MeshStandardMaterial({ color: 0x1d2838, roughness: 0.4 });
 const vicryl = new THREE.MeshStandardMaterial({ color: 0x6b4fa0, roughness: 0.45 });
@@ -246,8 +293,12 @@ function makeTool(kind) {
     const ringed = ['artery', 'scissors', 'needle'].includes(kind), L = ringed ? 5.2 : 5.8;
     for (const s of [-1, 1]) {
       const limb = new THREE.Group(); g.add(limb);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(kind === 'scissors' ? 0.16 : 0.2, 0.1, L), steel); m.position.set(0, 0, L / 2); m.castShadow = true; limb.add(m);
-      if (ringed) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.07, 8, 20), steel); r.position.set(s * 0.45, 0, L + 0.35); r.rotation.x = Math.PI / 2; limb.add(r); }
+      const geo = new THREE.BoxGeometry(1, 0.1, L, 1, 1, 12), pa = geo.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const z = pa.getZ(i) / L + 0.5; pa.setX(i, pa.getX(i) * (0.05 + 0.2 * Math.min(1, z * 1.6))); pa.setY(i, pa.getY(i) * (0.6 + 0.6 * z)); }
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, steel); m.position.set(0, 0, L / 2); m.castShadow = true; limb.add(m);
+      if (!ringed) for (let q = 0; q < 9; q++) { const gr = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, 0.05), steel); gr.position.set(0, 0.07, L * 0.55 + q * 0.14); limb.add(gr); }
+      if (ringed) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.07, 8, 20), kind === 'needle' ? gold : steel); r.position.set(s * 0.45, 0, L + 0.35); r.rotation.x = Math.PI / 2; limb.add(r); }
       if (kind === 'babcock') { const r = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 20, Math.PI), steel); r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0, 0.1); limb.add(r); }
       if (kind === 'needle' && s > 0) { const n = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.035, 6, 20, Math.PI), steel); n.position.set(0.45, 0, 0.15); n.rotation.x = Math.PI / 2; limb.add(n); }
       limb.userData.s = s; jaws.push(limb);
@@ -301,6 +352,7 @@ function redrawMasks() {
     g.beginPath(); c.forEach((p, i) => { const [u, v] = toUV(p.x, p.z); i ? g.lineTo(u, v) : g.moveTo(u, v); }); g.stroke();
     t.needsUpdate = true;
   }
+  for (const k of LAYERS) buildWall(k);
   maskDirty = false;
 }
 function paintTex(k, fn) { fn(BASE[k].getContext('2d')); fn(TEX[k].g); TEX[k].t.needsUpdate = true; }
@@ -562,10 +614,10 @@ function update(dt) {
   if (S.hands.R.down && S.hands.R.tool !== 'marker') strokeMove(S.hands.R.p);
   // appendix pose: in the abdomen → on the gauze
   const k = S.appx, pts = APPX_IN.map((p, i) => p.clone().lerp(APPX_OUT[i], k));
-  appxTube.geometry.dispose(); appxTube.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.45, 16, false); tip.position.copy(pts[3]); buildMeso(pts);
+  if (k !== S._lastK) { S._lastK = k; appxTube.geometry.dispose(); appxTube.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.45, 16, false); } tip.position.copy(pts[3]); buildMeso(pts);
   appx.visible = !S.appxGone || true;
   if (S.appxGone) { appxTube.visible = tip.visible = false; meso.visible = false; }
-  caecum.position.y = taenia.position.y = k * 2.2;
+  caecum.position.y = taenia.position.y = k * 1.25;
   if (maskDirty) redrawMasks();
   highlight();
 }
