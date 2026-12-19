@@ -491,11 +491,12 @@ export function buildWorld(scene, def, opts = {}) {
       const carriage = mk(box, white); carriage.scale.set(1.5, 1, 1.5);
       const link = mk(cyl, sleeve); link.scale.set(1.2, 1, 1.2); link.userData.noShadow = true;
       const j0 = mk(new THREE.SphereGeometry(0.62, 24, 16), jointMat), j1 = mk(new THREE.SphereGeometry(0.5, 24, 16), jointMat);
+      const mount = mk(cyl, jointMat);
       const ring = mk(new THREE.TorusGeometry(0.82, 0.12, 8, 32), new THREE.MeshStandardMaterial({ color: { 1: 0x3a7bd5, 2: 0xd9a21b, 3: 0x3aa36a, cam: 0xdfe3e6 }[id], roughness: 0.4 }));
       const label = labelSprite(id === 'cam' ? '◉' : id, '#1f2a2b', 'rgba(238,240,236,.92)'); label.scale.set(1.5, 0.75, 1);
       root.add(label);
       const boom = V(port.x * 1.25, 34, port.z * 0.5 + 10);
-      cart[id] = { port, cannula, carriage, link, label, boom, j0, j1, ring };
+      cart[id] = { port, cannula, carriage, link, label, boom, j0, j1, ring, mount };
     }
   }
   const updateCart = s => {
@@ -513,13 +514,14 @@ export function buildWorld(scene, def, opts = {}) {
       M.cut.visible = closing ? out && !sewn : made;
       M.stitch.visible = !!sewn && !su.dress; M.dress.visible = !!su.dress;
       C.cannula.visible = made && !out;
-      C.carriage.visible = C.link.visible = C.label.visible = C.j0.visible = C.j1.visible = C.ring.visible = !!su.docked;
+      C.carriage.visible = C.link.visible = C.label.visible = C.j0.visible = C.j1.visible = C.ring.visible = C.mount.visible = !!su.docked;
       const tip = id === 'cam' ? VA(s.cam.pos) : VA(s.arms[id].tip);
       const dir = C.port.clone().sub(tip).normalize();
-      setSeg(C.cannula, C.port.clone().addScaledVector(dir, -0.6), C.port.clone().addScaledVector(dir, 1.6));
+      setSeg(C.cannula, C.port.clone().addScaledVector(dir, -0.6), C.port.clone().addScaledVector(dir, su.docked ? 5.1 : 2.4));
       C.cannula.scale.x = C.cannula.scale.z = 0.5;
       const c0 = C.port.clone().addScaledVector(dir, 5), c1 = C.port.clone().addScaledVector(dir, 12);
       setSeg(C.carriage, c0, c1); C.carriage.scale.x = C.carriage.scale.z = 1.5;
+      setSeg(C.mount, C.port.clone().addScaledVector(dir, 4.2), C.port.clone().addScaledVector(dir, 5.2)); C.mount.scale.x = C.mount.scale.z = 1.05;
       setSeg(C.link, c1, C.boom); C.link.scale.x = C.link.scale.z = 1.2;
       C.j0.position.copy(c1); C.j1.position.copy(C.boom);
       C.ring.position.copy(c0).addScaledVector(dir, 1.2); C.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
