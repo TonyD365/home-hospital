@@ -508,7 +508,7 @@ function onTrackpad(list) {
       const [p, q] = fs, ang = Math.atan2(q.y - p.y, q.x - p.x), ang0 = Math.atan2((q.y - q.dy) - (p.y - p.dy), (q.x - q.dx) - (p.x - p.dx));
       let dA = ang - ang0; if (dA > Math.PI) dA -= 2 * Math.PI; if (dA < -Math.PI) dA += 2 * Math.PI;
       const spin = Math.abs(dA) * Math.hypot(q.x - p.x, q.y - p.y), slide = Math.hypot(dx, dy);
-      if (spin > slide * 0.8 && Math.abs(dA) > 0.002) { a.roll = ((a.roll || 0) - dA * 1.5) % (Math.PI * 2); hand = h; continue; }
+      if (spin > slide * 0.8 && Math.abs(dA) > 0.002) { a.roll = ((a.roll || 0) + dA * 1.5) % (Math.PI * 2); hand = h; continue; }
       moveTip(id, f.multiplyScalar(dy * 9));        // otherwise two fingers on one zone: push in / pull back
     }
     else moveTip(id, r.multiplyScalar(dx * 13).addScaledVector(u, dy * 9));
@@ -859,9 +859,13 @@ function loop(now) {
   if (G.started && !G.over) {
     step(dt);
     const onPump = def.cardiac && G.cpb === 1, en = ['1', '2', '3'].map(k => arms[k].energy).find(Boolean) || '';
-    const spo2 = Math.max(82, 99 - Math.max(0, G.bloodLoss - 600) / 90);
+    const spo2 = clin ? clin.C.spo2 : Math.max(82, 99 - Math.max(0, G.bloodLoss - 600) / 90);
+    // how fast the arms are moving (drives the robot's motor whine)
+    let mv = 0; for (const k of ['1', '2', '3']) { const A = arms[k]; if (A._lt) mv += A._lt.distanceTo(A.tip); A._lt = A.tip.clone(); }
+    const flow = clin && !clin.C.released && clin.C.iap < clin.C.iapSet - 0.3 && G.su.insuff >= 1 ? 1 : 0;
     orTick({ hr: onPump || G.phase === 'setup' && !G.setupT ? (onPump ? 0 : G.hr) : G.hr, spo2, bp: G.bp, energy: en, vent: !onPump, pump: onPump,
-      alarm: G.bloodLoss > 1000 || G.bp < 75 ? 2 : (G.bloodLoss > 400 || bleeds.length > 0 ? 1 : 0) });
+      motion: Math.min(1, mv / Math.max(dt, 0.001) / 25), insuff: flow, phase: G.phase,
+      alarm: (clin ? (clin.C.sbp < 75 || clin.C.hr < 40 || clin.C.spo2 < 88) : G.bp < 75) || G.bloodLoss > 1000 ? 2 : (G.bloodLoss > 400 || bleeds.length > 0 || (clin && (clin.C.etco2 > 50 || clin.C.hr < 50 || clin.C.hr > 120)) ? 1 : 0) });
   }
   const port = VA(def.ports.cam), d = camDir();
   camera.position.copy(port).addScaledVector(d, cam.ins);
