@@ -1,4 +1,4 @@
-"""Home Hospital desktop app (macOS / Windows / Linux).
+"""MedSim Lab desktop app (macOS / Windows / Linux).
 
 Runs the hospital server in the background and shows the doctor workstation and
 the surgeon console in native windows. iPads on the same Wi-Fi connect to the
@@ -12,14 +12,18 @@ sys.path.insert(0, BASE)
 import server  # noqa: E402
 
 server.PUB = os.path.join(BASE, 'public')
-APP_NAME = 'Home Hospital'
+APP_NAME = 'MedSim Lab'
 
 
 def data_dir():
     s = platform.system()
-    if s == 'Darwin': d = os.path.expanduser('~/Library/Application Support/Home Hospital')
-    elif s == 'Windows': d = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'Home Hospital')
-    else: d = os.path.join(os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share')), 'home-hospital')
+    if s == 'Darwin': d = os.path.expanduser('~/Library/Application Support/MedSim Lab')
+    elif s == 'Windows': d = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'MedSim Lab')
+    else: d = os.path.join(os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share')), 'medsim-lab')
+    old = d.replace('MedSim Lab', 'Home Hospital').replace('medsim-lab', 'home-hospital')
+    if not os.path.exists(d) and os.path.isdir(old):
+        try: shutil.move(old, d)  # keep patients from the earlier name
+        except OSError: pass
     os.makedirs(d, exist_ok=True)
     return d
 

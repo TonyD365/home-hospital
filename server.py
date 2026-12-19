@@ -1,4 +1,4 @@
-"""Home Hospital / RoboSurgeon LAN server (Python, standard library only).
+"""MedSim Lab / RoboSurgeon LAN server (Python, standard library only).
 
 Serves the web pages in ./public and relays WebSocket messages between the
 surgeon console, the bedside iPad, the doctor workstation, the exam devices

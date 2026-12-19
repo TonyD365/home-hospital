@@ -217,7 +217,7 @@ export class XRay {
     // markers
     g.fillStyle = '#fff'; g.font = 'bold 44px Helvetica, Arial'; g.fillText('R', 26, 64);
     g.font = '18px Menlo, monospace'; g.fillStyle = 'rgba(255,255,255,.85)';
-    const lines = [labels.name || '', labels.id || '', new Date().toLocaleString(), `${kv} kV  ${mas} mAs`, 'HOME HOSPITAL RADIOLOGY'];
+    const lines = [labels.name || '', labels.id || '', new Date().toLocaleString(), `${kv} kV  ${mas} mAs`, 'MEDSIM LAB RADIOLOGY'];
     lines.forEach((t, i) => g.fillText(t, W - g.measureText(t).width - 20, 34 + i * 24));
     return { canvas: out, dose, quality: dose < 0.55 ? 'underexposed' : dose > 1.9 ? 'overexposed' : motion > 0.05 ? 'motion blur' : 'good' };
   }

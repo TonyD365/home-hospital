@@ -7,9 +7,9 @@ icon = {'darwin': 'build/icon.icns', 'win32': 'build/icon.ico'}.get(sys.platform
 icon = icon if icon and os.path.exists(icon) else None
 a = Analysis(['desktop.py'], datas=datas, hiddenimports=['server'], excludes=['tkinter'])
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='Home Hospital', console=False, icon=icon)
-coll = COLLECT(exe, a.binaries, a.datas, name='Home Hospital')
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='MedSim Lab', console=False, icon=icon)
+coll = COLLECT(exe, a.binaries, a.datas, name='MedSim Lab')
 if sys.platform == 'darwin':
-    app = BUNDLE(coll, name='Home Hospital.app', icon=icon, bundle_identifier='io.github.homehospital',
+    app = BUNDLE(coll, name='MedSim Lab.app', icon=icon, bundle_identifier='io.github.medsimlab',
                  info_plist={'NSLocalNetworkUsageDescription': 'iPads on your Wi-Fi connect to the hospital server.',
                              'NSHighResolutionCapable': True, 'CFBundleShortVersionString': '1.0.0'})
