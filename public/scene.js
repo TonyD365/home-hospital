@@ -422,11 +422,23 @@ export function buildWorld(scene, def, opts = {}) {
   const cart = {}, bs = {};
   if (opts.bedside) {
     const [wx, wz, wr] = def.window;
-    const skinShape = new THREE.Shape();
-    skinShape.moveTo(-17, 22); skinShape.lineTo(17, 22); skinShape.lineTo(17, -24); skinShape.lineTo(-17, -24);
-    const hole = new THREE.Path(); hole.absarc(wx, -wz, wr, 0, Math.PI * 2, true); skinShape.holes.push(hole);
-    const skinMat = new THREE.MeshStandardMaterial({ map: tex('skin').map, normalMap: tex('skin').normalMap, roughness: 0.7 });
-    const skin = mk(new THREE.ShapeGeometry(skinShape, 48), skinMat);
+    // belly height above the skin plane: a soft dome across the abdomen, zero at the window rim
+    const bellyRaw = (x, z) => 1.6 * Math.max(0, 1 - (x / 21) ** 2) * Math.max(0, 1 - ((z + 1) / 30) ** 2);
+    const belly = (x, z) => bellyRaw(x, z) - bellyRaw(wx, wz);
+    bs.belly = belly;
+    // a hole mask (alpha) instead of a Shape hole, so the surface can be finely tessellated and curved
+    const holeMask = (W, H, x0, z0, holes) => {
+      const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#000';
+      for (const h of holes) { g.beginPath(); if (h.r) g.arc((h.x - x0) / W * 512, (h.z - z0) / H * 512, h.r / W * 512, 0, 7); else g.rect((h.x0 - x0) / W * 512, (h.z0 - z0) / H * 512, (h.x1 - h.x0) / W * 512, (h.z1 - h.z0) / H * 512); g.fill(); }
+      return new THREE.CanvasTexture(c);
+    };
+    const skinGeo = new THREE.PlaneGeometry(34, 46, 136, 184);
+    skinGeo.rotateX(-Math.PI / 2); skinGeo.translate(0, 0, 1);  // x -17..17, z -22..24
+    { const P = skinGeo.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, belly(P.getX(i), P.getZ(i))); skinGeo.computeVertexNormals(); }
+    const skinMat = new THREE.MeshPhysicalMaterial({ map: tex('skin').map, normalMap: tex('skin').normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffd8c4), sheenRoughness: 0.6,
+      alphaMap: holeMask(34, 46, -17, -22, [{ x: wx, z: wz, r: wr }]), alphaTest: 0.5 });
+    const skin = mk(skinGeo, skinMat);
     bs.skinMat = skinMat;
     // closed belly (before insufflation the internal view is hidden)
     bs.cover = mk(new THREE.CircleGeometry(wr + 0.4, 64), skinMat);
@@ -435,27 +447,35 @@ export function buildWorld(scene, def, opts = {}) {
     for (const id of ['1', '2', '3', 'cam']) {
       const pp = VA(def.ports[id]);
       const m = mk(new THREE.RingGeometry(0.7, 1.0, 32), new THREE.MeshBasicMaterial({ color: id === 'cam' ? 0x36c3ff : 0x7a2fff, transparent: true, depthTest: false }));
-      m.rotation.x = -Math.PI / 2; m.position.set(pp.x, 9.6, pp.z); m.renderOrder = 5;
+      m.rotation.x = -Math.PI / 2; m.position.set(pp.x, 9.6 + belly(pp.x, pp.z), pp.z); m.renderOrder = 5;
       const cut = mk(new THREE.PlaneGeometry(1.4, 0.18), new THREE.MeshBasicMaterial({ color: 0x6a0a0a }));
-      cut.rotation.x = -Math.PI / 2; cut.position.set(pp.x, 9.36, pp.z); cut.visible = false;
+      cut.rotation.x = -Math.PI / 2; cut.position.set(pp.x, 9.36 + belly(pp.x, pp.z), pp.z); cut.visible = false;
       const stitch = new THREE.Group();
       for (const dx of [-0.45, 0, 0.45]) { const k = mk(new THREE.BoxGeometry(0.07, 0.04, 0.5), new THREE.MeshBasicMaterial({ color: 0x1a1a40 })); k.position.set(dx, 0, 0); stitch.add(k); }
-      stitch.position.set(pp.x, 9.38, pp.z); stitch.visible = false; root.add(stitch);
+      stitch.position.set(pp.x, 9.38 + belly(pp.x, pp.z), pp.z); stitch.visible = false; root.add(stitch);
       const dress = mk(new THREE.BoxGeometry(2.2, 0.06, 1.6), new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.9 }));
-      dress.position.set(pp.x, 9.42, pp.z); dress.visible = false;
+      dress.position.set(pp.x, 9.42 + belly(pp.x, pp.z), pp.z); dress.visible = false;
       bs.marks[id] = { m, cut, stitch, dress, mat: m.material };
     }
-    skin.rotation.x = -Math.PI / 2; skin.position.y = 9.3;
-    const drape = new THREE.Shape();
-    drape.moveTo(-80, 80); drape.lineTo(80, 80); drape.lineTo(80, -80); drape.lineTo(-80, -80);
-    const dh = new THREE.Path(); dh.moveTo(-14, 19); dh.lineTo(-14, -21); dh.lineTo(14, -21); dh.lineTo(14, 19); dh.lineTo(-14, 19); drape.holes.push(dh);
-    const drapeGeo = new THREE.ShapeGeometry(drape, 12);
+    skin.position.y = 9.3;
+    // drape: lies on the body, rises over the edge of the window, folds, then falls off the sides of the table
+    const drapeGeo = new THREE.PlaneGeometry(100, 120, 200, 240);
+    drapeGeo.rotateX(-Math.PI / 2);
+    { const P = drapeGeo.attributes.position, n = (x, z) => Math.sin(x * 0.35 + Math.sin(z * 0.21) * 2) * Math.cos(z * 0.27 + x * 0.05);
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i);
+        const dEdge = Math.max(Math.abs(x) - 14, z - 19, -21 - z);           // distance outside the window
+        let y = belly(x, z) - 0.15 + 0.45 * Math.exp(-Math.max(0, dEdge) / 1.6) * (dEdge > -0.2 ? 1 : 0);   // rolled edge
+        y += 0.35 * n(x, z) * Math.min(1, Math.max(0, dEdge) / 6);           // soft folds
+        const side = Math.abs(x) - 22; if (side > 0) y -= side * side * 0.18 + side * 0.9;  // falls off the table
+        P.setY(i, y); }
+      drapeGeo.computeVertexNormals(); }
     const dc = document.createElement('canvas'); dc.width = dc.height = 256; const dg = dc.getContext('2d');
     dg.fillStyle = '#3f6f97'; dg.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 256; i += 2) { dg.fillStyle = `rgba(255,255,255,${0.03 + Math.random() * 0.03})`; dg.fillRect(i, 0, 1, 256); dg.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.03})`; dg.fillRect(0, i, 256, 1); }
     const dTex = new THREE.CanvasTexture(dc); dTex.wrapS = dTex.wrapT = THREE.RepeatWrapping; dTex.repeat.set(10, 10); dTex.colorSpace = THREE.SRGBColorSpace;
-    const dr = mk(drapeGeo, new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
-    dr.rotation.x = -Math.PI / 2; dr.position.y = 9.5;
+    const dr = mk(drapeGeo, new THREE.MeshPhysicalMaterial({ map: dTex, roughness: 0.92, sheen: 0.6, sheenColor: new THREE.Color(0x9fc2e0), sheenRoughness: 0.8, side: THREE.DoubleSide,
+      alphaMap: holeMask(100, 120, -50, -60, [{ x0: -14, x1: 14, z0: -21, z1: 19 }]), alphaTest: 0.5 }));
+    dr.position.y = 9.4;
     const rim = mk(new THREE.TorusGeometry(wr, 0.16, 10, 80), new THREE.MeshStandardMaterial({ color: 0x8c4a3c, roughness: 0.5 }));
     rim.rotation.x = Math.PI / 2; rim.position.set(wx, 9.3, wz);
     const white = new THREE.MeshPhysicalMaterial({ color: 0xeef0ee, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3 });
