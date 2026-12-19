@@ -198,8 +198,8 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     // cholecystectomy: Critical View of Safety time-out before anything is clipped
     if (def.id === 'chole' && /^Clip/.test(st.t)) cvsSheet();
     // partial nephrectomy: warm ischaemia clock between clamp and release
-    if (cf.wit && /^Lift the tumor/.test(st.t)) { C.witStart = C.t; log('Renal artery clamped: warm ischaemia time starts.', 'warn'); }
-    if (cf.wit && /^Specimen/.test(st.t) && C.witStart != null && C.wit == null) { C.wit = C.t - C.witStart; log(`Clamp off: warm ischaemia ${fmtT(C.wit)}.`, C.wit > 25 * 60 ? 'bad' : 'good'); }
+    if (cf.wit && /^Lift the tumou?r/.test(st.t)) { C.witStart = C.t; log('Renal artery clamped: warm ischaemia time starts.', 'warn'); }
+    if (cf.wit && /^(Specimen|Place the tumour)/.test(st.t) && C.witStart != null && C.wit == null) { C.wit = C.t - C.witStart; log(`Clamp off: warm ischaemia ${fmtT(C.wit)}.`, C.wit > 25 * 60 ? 'bad' : 'good'); }
   }
   function cvsSheet() {
     const el = document.createElement('div'); el.className = 'overlay show preop';
