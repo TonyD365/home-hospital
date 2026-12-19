@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld, INSTR, INSTR_KEYS, pickKey, V, VA, segClosest, insideSolid, isGrasper } from './scene.js';
 import { PROCEDURES, PROC } from './procedures.js';
-import { connect, goFullscreen, isFullscreen, beep } from './common.js';
+import { connect, goFullscreen, isFullscreen, beep, toggleFullscreen } from './common.js';
 import { audioInit, orTick, orStop, sfx, toggleMute, isMuted } from './sound.js';
 import { createClinical } from './clinical.js';
 let clin = null;
@@ -679,7 +679,7 @@ document.addEventListener('mouseup', e => { if (e.button === 0 && G) for (const 
 document.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
-  if (e.code === 'KeyF') { goFullscreen(); return; }
+  if (e.code === 'KeyF') { toggleFullscreen(); return; }
   if (!G || !G.started || G.over) return;
   if (picker) {
     if (e.code === 'Escape' || e.code === 'KeyR') return closePicker();
@@ -785,8 +785,10 @@ function step(dt) {
     }
   } else if (!G.specimenOut) {
     if (grasp && grasp.what === 'pivot') {
-      const t = arms[grasp.arm].tip, tipOff = V(world.len * 0.9, 0, 0).applyQuaternion(piv.q);
-      piv.pos.lerp(t.clone().sub(tipOff), 0.25); piv.vel = 0;
+      // hold the tissue between the jaws, not at the wrist joint
+      const t = arms[grasp.arm].tip, jawMid = t.clone().addScaledVector(t.clone().sub(VA(def.ports[grasp.arm])).normalize(), 0.32);
+      const tipOff = V(world.len * 0.97, 0, 0).applyQuaternion(piv.q);
+      piv.pos.lerp(jawMid.sub(tipOff), 0.25); piv.vel = 0;
     } else if (piv.pos.y > -1) { piv.vel += dt * 6; piv.pos.y = Math.max(-1, piv.pos.y - piv.vel * dt); }
   }
   // bleeding
@@ -1001,7 +1003,7 @@ function begin(id) {
   msgOut(`Surgeon started: ${def.name}`, 'info');
 }
 $('again').onclick = () => { $('end').classList.remove('show'); $('start').classList.add('show'); };
-$('fsBtn').onclick = () => goFullscreen();
+$('fsBtn').onclick = () => toggleFullscreen();
 reset('appendectomy');
 menu();
 $('teamBtn').onclick = () => clin && G.started && !G.over && clin.teamPanel();

@@ -23,11 +23,16 @@ export const isStandalone = () =>
   matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 export function goFullscreen(el = document.documentElement) {
-  if (window.pywebview && window.pywebview.api) { if (!window.__hhFull) { window.__hhFull = true; window.pywebview.api.fullscreen(); } return; }
+  // desktop app: the native window toggles, so only ask when the window is not already full screen
+  if (window.pywebview && window.pywebview.api) { if (screen.height - window.innerHeight > 4) window.pywebview.api.fullscreen(); return; }
   if (isFullscreen()) return;
   const f = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!f) return;
   try { const r = f.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ }
+}
+export function toggleFullscreen() {
+  if (window.pywebview && window.pywebview.api) { window.pywebview.api.fullscreen(); return; }
+  if (isFullscreen()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else goFullscreen();
 }
 export function onFullscreenChange(cb) {
   document.addEventListener('fullscreenchange', cb);

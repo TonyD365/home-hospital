@@ -1,6 +1,7 @@
 // Tablet exam devices: X-ray machine and blood draw.
 import { XRAY_PARTS, US_PARTS, CT_PARTS, CASES, DEVICES, INFUSIONS, makeLabs, randomCase, connectHosp, esc } from './hosp.js';
 import { runDevice } from './devices2.js';
+import { runVenipuncture } from './venipuncture3d.js';
 import { icon } from './icons.js';
 import { Ultrasound, CTVolume, CT_WINDOWS } from './imaging.js';
 import { XRay } from './xray.js';
@@ -303,6 +304,13 @@ function runCT({ p, o }) {
 
 // ======================= BLOOD DRAW =======================
 function runBlood({ p, o }) {
+  return runVenipuncture({ p, o }, {
+    main: $('main'), head: (t, sub) => { $('title').textContent = t; $('sub').textContent = sub || ''; }, beep, makeLabs,
+    alive: () => job && job.o.id === o.id,
+    done: result => { op({ op: 'result', oid: o.id, result }); beep(1200, 0.08); toast(o.practice ? 'Practice finished' : 'Samples sent — results in about 20 seconds'); job = null; renderWorklist(); },
+  });
+}
+function runBloodOld({ p, o }) {
   const full = o.part !== 'cbc';
   const tubes = full ? [['lavender', '#9b7bd6', 'CBC'], ['gold', '#e0b020', 'Chemistry'], ['blue', '#4aa3e8', 'Clotting']] : [['lavender', '#9b7bd6', 'CBC']];
   const STEPS = ['Confirm patient identity', 'Apply the tourniquet', 'Clean the site', 'Insert the needle into the vein', 'Fill the tubes', 'Release the tourniquet', 'Remove needle & press gauze', 'Label & send to lab'];

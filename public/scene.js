@@ -379,8 +379,20 @@ export function buildWorld(scene, def, opts = {}) {
   const extMark = mk(new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); extMark.visible = false;
   const tail = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V()]), new THREE.LineBasicMaterial({ color: 0x6b4cff })); tail.visible = false; root.add(tail);
   // pools
-  const clipMat = new THREE.MeshStandardMaterial({ color: 0xa463ff, roughness: 0.35, metalness: 0.1 });
-  const clipGeo = new THREE.BoxGeometry(0.16, 0.95, 0.3);
+  // polymer locking clip (Hem-o-lok style): two toothed jaws joined by a hinge, closed with a latch at the tip
+  const clipMat = new THREE.MeshPhysicalMaterial({ color: 0x7b3fc4, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.35, sheen: 0.3, sheenColor: new THREE.Color(0xc8a8ff) });
+  const clipGeo = (() => {
+    const sh = new THREE.Shape(), w = 0.05, g = 0.035, L = 0.5;      // jaw width, gap between jaws, half length
+    sh.moveTo(-g - w, -L); sh.lineTo(-g - w, L - 0.06); sh.lineTo(-g - w + 0.02, L); sh.lineTo(g + w + 0.05, L); sh.lineTo(g + w + 0.05, L - 0.09); // latch hook
+    sh.lineTo(g + w, L - 0.09); sh.lineTo(g + w, -L + 0.05);
+    sh.absarc(0, -L + 0.05, g + w, 0, -Math.PI, true);                  // hinge
+    const hole = new THREE.Path(); hole.moveTo(-g, -L + 0.06);
+    for (let y = -L + 0.06; y < L - 0.12; y += 0.06) { hole.lineTo(-g + 0.012, y + 0.03); hole.lineTo(-g, y + 0.06); }   // teeth
+    hole.lineTo(-g, L - 0.12); hole.lineTo(g, L - 0.12); hole.lineTo(g, -L + 0.06); hole.lineTo(-g, -L + 0.06); sh.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2, curveSegments: 10 });
+    geo.translate(0, 0, -0.08); return geo;
+  })();
+  const _q = new THREE.Quaternion(), _qi = restQ.clone().invert();
   const clipPool = [];
   const bleedMat = new THREE.MeshPhysicalMaterial({ color: 0x5c0005, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02, sheen: 0.4, sheenColor: new THREE.Color(0x9a1010) });
   const bleedPool = [];
@@ -593,12 +605,17 @@ export function buildWorld(scene, def, opts = {}) {
     while (clipPool.length < s.clips.length) { clipPool.push(mk(clipGeo, clipMat)); }
     clipPool.forEach((m, i) => {
       const c = s.clips[i]; m.visible = !!c; if (!c) return;
-      const T = tubes[c.tube]; const p = T.a.clone().lerp(T.b, c.t);
-      const d = T.b.clone().sub(T.a).normalize();
+      const T = tubes[c.tube]; let p = T.a.clone().lerp(T.b, c.t);
+      let d = T.b.clone().sub(T.a).normalize();
+      // clips on the appendix base move with the appendix; after division the distal clip leaves with the specimen
+      const cutT = s.cuts ? s.cuts[c.tube] : null;
+      if (T.def.hiddenUntilCut && (cutT == null || c.t > cutT)) { _q.copy(pg.quaternion).multiply(_qi); p = p.sub(N).applyQuaternion(_q).add(pg.position); d = d.applyQuaternion(_q); }
       m.position.copy(p);
       const side = d.clone().cross(Y).normalize();
       m.quaternion.setFromUnitVectors(Y, side.lengthSq() > 0.01 ? side : X);
-      m.scale.y = (T.def.r * 2 + 0.35) / 0.95;
+      m.rotateY(Math.PI / 2);
+      const sc = (T.def.r * 2 + 0.25); m.scale.set(sc, sc, sc);
+      m.visible = !(T.def.hiddenUntilCut && cutT != null && c.t > cutT && s.specimenOut);
     });
     // bleeds
     while (bleedPool.length < s.bleeds.length) bleedPool.push(mk(blobGeo, bleedMat));
