@@ -838,3 +838,10 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 window.__open = { S, scene, camera, press, release, THREE, setTool, next, update, bundlePoint, bitePoints, layerLine, appxPts };
+
+// keys used by the simulator are claimed here, so macOS does not play its "unhandled key" alert sound
+for (const t of ['keydown', 'keyup', 'keypress']) addEventListener(t, e => {
+  const el = e.target; if (e.metaKey || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable))) return;
+  if (e.key === 'F5' || e.key === 'F12') return;
+  e.preventDefault();
+}, true);

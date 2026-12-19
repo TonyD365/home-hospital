@@ -424,6 +424,8 @@ export function buildWorld(scene, def, opts = {}) {
       const r = 1 + 0.22 * Math.sin(a * 3 + 1.3) + 0.14 * Math.sin(a * 5 + 0.4) + 0.08 * Math.sin(a * 9);
       P.setXYZ(i, v.x * r, v.y, v.z * r); }
     blobGeo.computeVertexNormals(); }
+  const streams = [], poolMat = new THREE.MeshPhysicalMaterial({ color: 0x3a0003, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 });
+  const rillGeo = new THREE.CylinderGeometry(1, 0.4, 1, 10), dropGeo = new THREE.SphereGeometry(0.045, 8, 6);
   const bloodPool = mk(blobGeo, new THREE.MeshPhysicalMaterial({ color: 0x3a0003, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 }));
   bloodPool.position.fromArray(def.poolAt || [0, -1.6, -1]);
   const scopeMat = new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.5, roughness: 0.4 });
@@ -628,6 +630,27 @@ export function buildWorld(scene, def, opts = {}) {
       const k = (0.22 + b.r * 0.5) * (1 + 0.22 * pulse);
       m.scale.set(k * 1.9, k * 0.16, k * 1.6); m.rotation.y = i * 1.7;
     });
+    // blood runs off each bleeder under gravity and collects at the lowest point
+    const floorY = (def.poolAt || [0, -1.6, -1])[1];
+    s.bleeds.forEach((b, i) => {
+      if (!b.r) return;
+      const src = VA(b.p); let st = streams[i];
+      if (!st) { st = streams[i] = { drops: [], puddle: mk(blobGeo, poolMat), rill: mk(rillGeo, bleedMat) }; }
+      // a rivulet hanging from the bleeder, then drops that fall to the floor of the field
+      const len = Math.max(0.2, src.y - floorY);
+      st.rill.visible = true; st.rill.position.set(src.x, src.y - Math.min(len, 0.9) / 2, src.z);
+      st.rill.scale.set(0.05 + b.r * 0.08, Math.min(len, 0.9), 0.05 + b.r * 0.08);
+      if (Math.random() < b.r * 0.9 * (1 + 0.6 * Math.max(0, Math.sin(now * 7.5 + i)))) st.drops.push({ p: src.clone().add(V((Math.random() - 0.5) * 0.08, -0.4, (Math.random() - 0.5) * 0.08)), v: 0, m: null });
+      st.drops.forEach(d => {
+        if (!d.m) d.m = mk(dropGeo, bleedMat);
+        d.v += 9.8 * 0.016 * 3; d.p.y -= d.v * 0.016; d.m.position.copy(d.p); d.m.scale.set(1, 1.6 + d.v * 0.4, 1);
+        if (d.p.y <= floorY) { st.pud = (st.pud || 0) + 0.02; d.dead = true; root.remove(d.m); }
+      });
+      st.drops = st.drops.filter(d => !d.dead).slice(-30);
+      const pr = Math.min(2.2, 0.3 + (st.pud || 0) * 0.25);
+      st.puddle.visible = true; st.puddle.position.set(src.x, floorY + 0.02, src.z); st.puddle.scale.set(pr, 0.04, pr * 0.85);
+    });
+    for (let i = s.bleeds.length; i < streams.length; i++) { const st = streams[i]; if (!st) continue; st.rill.visible = false; st.drops.forEach(d => d.m && root.remove(d.m)); st.drops = []; }
     bloodPool.visible = s.blood > 0.02;
     bloodPool.scale.set(1 + s.blood * 6, 0.12 + s.blood * 0.3, 1 + s.blood * 5);
     // mesh & tacks

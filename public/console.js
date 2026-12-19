@@ -231,9 +231,12 @@ function complication(text, pen) {
   G.comp.push(text); G.penalty += pen;
   toast(text, 'bad'); msgOut(text, 'bad'); beep(220, 0.35, 0.08, 'square');
 }
+function jawMid(id) { const t = arms[id].tip; return t.clone().addScaledVector(VA(def.ports[id]).sub(t).normalize(), 0.38); }
+function pivLocal(p) { const l = p.clone().sub(piv.pos).applyQuaternion(piv.q.clone().invert()); l.x /= piv.f || 1; return l; }
+function pivWorld(l) { const w = l.clone(); w.x *= piv.f || 1; return w.applyQuaternion(piv.q).add(piv.pos); }
 function injury(text, p, r, pen) {
   sfx.tear();
-  if (r > 0) bleeds.push({ p: p.clone(), r });
+  if (r > 0) { const b = { p: p.clone(), r }; if (!G.specimenOut && pivotNear(p) < 1.2) b.loc = pivLocal(p); bleeds.push(b); }
   complication(text, pen);
 }
 function hint(text) {
@@ -771,7 +774,7 @@ function step(dt) {
   if (!piv.free) {
     let target = world.restQ;
     if (grasp && grasp.what === 'pivot') {
-      let d = arms[grasp.arm].tip.clone().sub(world.N).normalize();
+      let d = jawMid(grasp.arm).sub(world.N).normalize();
       const ang = world.restDir.angleTo(d), max = def.pivot.maxAng;
       if (ang > max) d = world.restDir.clone().lerp(d, max / ang).normalize();
       target = new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), d);
@@ -779,7 +782,7 @@ function step(dt) {
     piv.q.slerp(target, grasp ? 0.35 : 0.03);
     // a held organ ends at the jaws instead of running through the instrument
     let ft = 1;
-    if (grasp && grasp.what === 'pivot') ft = clamp(arms[grasp.arm].tip.distanceTo(piv.pos) / world.len, 0.5, 1.35);
+    if (grasp && grasp.what === 'pivot') ft = clamp(jawMid(grasp.arm).distanceTo(piv.pos) / world.len, 0.5, 1.35);
     piv.f += (ft - piv.f) * (grasp ? 0.4 : 0.2);
     if (G.pro && grasp && grasp.what === 'pivot') {
       const over = Math.max(0, arms[grasp.arm].tip.distanceTo(piv.pos) / world.len - 1.15) + Math.max(0, world.restDir.angleTo(arms[grasp.arm].tip.clone().sub(world.N).normalize()) - def.pivot.maxAng) * 0.8;
@@ -794,12 +797,13 @@ function step(dt) {
   } else if (!G.specimenOut) {
     if (grasp && grasp.what === 'pivot') {
       // hold the tissue between the jaws, not at the wrist joint
-      const t = arms[grasp.arm].tip, jawMid = t.clone().addScaledVector(t.clone().sub(VA(def.ports[grasp.arm])).normalize(), 0.32);
+      const jm = jawMid(grasp.arm);
       const tipOff = V(world.len * 0.97, 0, 0).applyQuaternion(piv.q);
-      piv.pos.lerp(jawMid.sub(tipOff), 0.25); piv.vel = 0;
+      piv.pos.lerp(jm.sub(tipOff), 0.25); piv.vel = 0;
     } else if (piv.pos.y > -1) { piv.vel += dt * 6; piv.pos.y = Math.max(-1, piv.pos.y - piv.vel * dt); }
   }
-  // bleeding
+  // bleeding: a bleeder on the organ moves with it
+  for (const b of bleeds) if (b.loc) { if (G.specimenOut) b.r = 0; else b.p.copy(pivWorld(b.loc)); }
   let br = 0; for (const b of bleeds) br += b.r;
   G.bloodLoss += br * dt * 10;
   G.blood = Math.min(1, G.blood + br * dt * 0.015);
@@ -1019,3 +1023,11 @@ $('fsBtn').onclick = () => toggleFullscreen();
 reset('appendectomy');
 menu();
 $('teamBtn').onclick = () => clin && G.started && !G.over && clin.teamPanel();
+
+// keys used by the simulator are claimed here, so macOS does not play its "unhandled key" alert sound
+for (const t of ['keydown', 'keyup', 'keypress']) addEventListener(t, e => {
+  const el = e.target; if (e.metaKey || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable))) return;
+  if (e.key === 'F5' || e.key === 'F12') return;
+  e.preventDefault();
+}, true);
+window.__con = { get arms() { return arms; }, get piv() { return piv; }, get bleeds() { return bleeds; }, get G() { return G; }, jawMid, injury, pivotNear, set grasp(v) { grasp = v; }, get grasp() { return grasp; } };
