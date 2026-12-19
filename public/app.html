@@ -21,7 +21,7 @@
   </div>
 </aside>
 <main class="home allow-scroll">
-  <header><h1>Good <span id="tod">day</span>.</h1><p class="muted" id="today"></p></header>
+  <header><h1 id="greet">Good day.</h1><p class="muted" id="today"></p></header>
 
   <section class="launch">
     <button class="tile" data-go="/doctor" data-title="Doctor Workstation">
@@ -65,7 +65,7 @@ import { connectHosp, esc, fmtTime } from './hosp.js';
 const $ = id => document.getElementById(id);
 document.querySelectorAll('[data-ic]').forEach(e => e.outerHTML = icon(e.dataset.ic, +(e.dataset.sz || 18), e.className));
 const h = new Date().getHours();
-$('tod').textContent = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+$('greet').textContent = h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
 $('today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const open = (p, t) => window.pywebview && window.pywebview.api ? window.pywebview.api.open(p, t) : (location.href = p);
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => open(b.dataset.go, b.dataset.title));

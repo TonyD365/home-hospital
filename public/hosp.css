@@ -419,3 +419,49 @@ body.device .meter{box-shadow:0 18px 30px rgba(40,60,55,.3)}
 
 body.device .sthint{background:rgba(31,42,43,.85)}
 body.device .ecglive{box-shadow:0 0 0 4px #2b302f}
+
+/* =====================================================================
+   v3: ward-equipment look for home + doctor workstation
+   Same material vocabulary as the exam devices: ward-wall background,
+   off-white device casing, keys with a pressed edge, brand teal.
+   ===================================================================== */
+body.hosp{--wall:#dfe8e3;--casing:#eeefea;--casing-edge:#c9ccc3;--key:#f8f8f4;--key-edge:#bfc3ba;--brand:#1c6f66;--graphite:#2a2f31;
+  --ink:#1f2a2b;--ink2:#4c5856;--ink3:#76817e;--line:#d6dad2;--line2:#c4c9c0;--acc:#1c6f66;--acc2:#dcebe5;--bg:var(--wall)}
+body.hosp{background:var(--wall)}
+.hosp button{border-bottom-width:2px;border-bottom-color:var(--key-edge);background:var(--key)}
+.hosp button:active{transform:translateY(1px);border-bottom-width:1px}
+.hosp button.primary{background:var(--brand);border-color:var(--brand);border-bottom-color:#11504a}
+.hosp input:focus,.hosp select:focus,.hosp textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(28,111,102,.16)}
+:focus-visible{outline:3px solid #1c6f66;outline-offset:2px}
+
+/* home */
+.app .rail{background:var(--casing);border-right:1px solid var(--casing-edge)}
+.app .rail nav button{background:transparent;border:0;border-radius:8px}
+.app .rail nav button:hover{background:#e3e6df}
+.home header h1{font-size:30px;font-weight:600;letter-spacing:-.015em;color:var(--ink)}
+.tile{background:var(--key)!important;border:1px solid var(--casing-edge)!important;border-bottom:4px solid var(--key-edge)!important;border-radius:12px!important;box-shadow:none!important}
+.tile:active{transform:translateY(3px);border-bottom-width:1px!important}
+.tile .tile-ic{width:52px;height:52px;border-radius:10px;background:#dbe8e2;color:var(--brand);display:grid!important;place-items:center}
+.tile.dark{background:var(--graphite)!important;border-color:#1b1f20!important;border-bottom-color:#111415!important;color:#eef0ec}
+.tile.dark .tile-ic{background:#3a4144;color:#b9e2d9}.tile.dark .tile-d{color:#b4bcb8}
+.tile .tile-go{display:none!important}
+.panel{background:var(--casing);border:1px solid var(--casing-edge);border-radius:12px}
+.panel h3{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.addr code{background:#c7d6b6;color:#1d2a1a;border:0;box-shadow:inset 0 2px 4px rgba(0,0,0,.18);font-family:"DIN Alternate","Bahnschrift",var(--sans);font-size:22px;letter-spacing:.01em}
+table.ward th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:600}
+table.ward td{border-bottom-color:var(--line)}
+.peers li{border-bottom-color:var(--line)}
+
+/* iPad hub */
+.hubgrid a{background:var(--key);border:1px solid var(--casing-edge);border-bottom:4px solid var(--key-edge);border-radius:12px}
+.hubgrid a:active{transform:translateY(3px);border-bottom-width:1px}
+.hubgrid .ic{color:var(--brand)}
+
+/* doctor workstation: the software sits on a light screen, framed by the casing */
+.topbar{background:var(--casing);border-bottom:1px solid var(--casing-edge)}
+.plist{background:var(--casing);border-right-color:var(--casing-edge)}
+.pi.sel{background:#fff;border-color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+.doctor #chart{background:#f6f7f4}
+.doctor .banner{background:#fff;box-shadow:none;border-bottom:1px solid var(--line)}
+.doctor .av{background:var(--brand)}
+.tag{text-transform:none;letter-spacing:0;font-size:11px}

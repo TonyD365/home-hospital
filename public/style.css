@@ -260,3 +260,36 @@ code{color:var(--hud);background:#1a1e22}
 .opts input[type=checkbox]{appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:0 0 18px;border:1.5px solid #5b646b;border-radius:4px;background:#0e1114;display:grid;place-items:center;cursor:pointer;margin-top:1px}
 .opts input[type=checkbox]:checked{background:#0b8a80;border-color:#0b8a80}
 .opts input[type=checkbox]:checked::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translate(0,-1px) rotate(45deg)}
+
+/* =====================================================================
+   v3: surgeon console = graphite hardware with a touchscreen;
+   bedside = the scrub nurse's sterile-drape green.
+   ===================================================================== */
+#start .card.wide,#end .card,#help .card{background:#25292b;border:1px solid #121516;border-radius:16px;box-shadow:0 0 0 8px #1a1d1f,0 30px 60px rgba(0,0,0,.5);color:#e8ebe7}
+#start .brand{font-size:24px;font-weight:600;letter-spacing:-.01em;text-transform:none}
+#start .brand span{color:#9aa39f;font-weight:400}
+#start .lead{color:#c9cfcb;max-width:68ch}
+#start .muted,#help .muted{color:#8e9894}
+#start code,#ipadUrl code{background:#c7d6b6;color:#1d2a1a;border-radius:4px;padding:2px 6px;font-family:"DIN Alternate","Bahnschrift",sans-serif}
+.opts{border-color:#353a3d}
+.opts select{background:#33393c;color:#eef0ec;border:1px solid #444b4e;border-bottom-width:2px;border-radius:6px;padding:6px 8px}
+#procs{display:flex;flex-direction:column;gap:18px;margin-top:14px}
+.plevel .plh{font-size:13px;font-weight:600;color:#9aa39f;margin:0 0 8px 2px;letter-spacing:0;text-transform:none}
+.plist2,.bookings{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.bookings>h3{grid-column:1/-1;font-size:13px;font-weight:600;color:#b9e2d9;margin:6px 0 0 2px}
+.proc{display:flex!important;flex-direction:column;gap:6px;text-align:left;background:#33393c!important;border:1px solid #3d4447!important;border-bottom:3px solid #1b1f20!important;border-radius:10px!important;padding:12px 14px!important;color:#eef0ec!important;min-height:0!important}
+.proc:hover{background:#3a4144!important}
+.proc:active{transform:translateY(2px);border-bottom-width:1px!important}
+.proc .pn b{display:block;font-size:15px;font-weight:600}
+.proc .pn small{display:block;font-size:12px;color:#9aa39f;margin-top:1px}
+.proc .pb{font-size:12.5px;line-height:1.45;color:#b9c0bc}
+.proc.booked{border-color:#2f6a5f!important;box-shadow:inset 3px 0 0 #49b39f}
+#end button,#again{background:#e8ebe7;color:#1f2a2b;border:0;border-bottom:3px solid #a9aea8;border-radius:8px;font-weight:600}
+kbd{background:#3a4144;border:1px solid #4a5255;border-bottom-width:2px;color:#eef0ec;border-radius:4px}
+
+/* bedside */
+body.bedside .overlay .card{background:#1f3b36;border:1px solid #142825;border-radius:16px;color:#e6efe9;box-shadow:0 0 0 8px #18302c}
+body.bedside .overlay .brand{font-size:26px;font-weight:600;letter-spacing:-.01em;text-transform:none}
+body.bedside .overlay button{background:#e8ebe7;color:#1f2a2b;border:0;border-bottom:3px solid #a9aea8;border-radius:10px;font-weight:600}
+.opts label:has(select){max-width:none;flex:1 1 100%;align-items:center;white-space:nowrap}
+.opts label:has(select) select{white-space:normal;max-width:100%}

@@ -931,7 +931,8 @@ function finish(ok, why) {
 setInterval(() => { const sel = $('optCtrl'); if (sel && !sel.dataset.touched && performance.now() - tpSeen < 2000) sel.value = 'trackpad'; }, 1000);
 function menu() {
   $('optCtrl').onchange = () => ($('optCtrl').dataset.touched = 1);
-  $('procs').innerHTML = PROCEDURES.map(p => `<button class="proc" data-id="${p.id}"><span class="lvl">${p.level}</span><h3>${p.name}</h3><h4>${p.sub}</h4><p>${p.blurb}</p></button>`).join('');
+  const LV = [...new Set(PROCEDURES.map(p => p.level))];
+  $('procs').innerHTML = LV.map(l => `<section class="plevel"><h3 class="plh">${l}</h3><div class="plist2">${PROCEDURES.filter(p => p.level === l).map(p => `<button class="proc" data-id="${p.id}"><span class="pn"><b>${p.name}</b><small>${p.sub}</small></span><span class="pb">${p.blurb}</span></button>`).join('')}</div></section>`).join('');
   $('procs').querySelectorAll('.proc').forEach(b => b.onclick = () => start(b.dataset.id));
   fetch('/info').then(r => r.json()).then(i => {
     $('ipadUrl').innerHTML = i.ips.length ? i.ips.map(ip => `<code>http://${ip}:${i.port}/bedside</code>`).join(' ') : '<code>(no Wi-Fi address found)</code>';
@@ -941,7 +942,7 @@ function renderBookings() {
   const el = $('bookings'); if (!el || !HOSP) return;
   const L = [];
   for (const p of HOSP.patients) for (const o of p.orders) if (o.type === 'surgery' && (o.status === 'ordered' || o.status === 'in progress')) L.push({ p, o });
-  el.innerHTML = L.length ? '<h3>Booked by the doctor</h3>' + L.map(({ p, o }) => `<button class="proc booked" data-o="${o.id}"><span class="lvl">${p.name}</span><h3>${o.label}</h3><h4>${p.id} · ${p.diagnosis || p.complaint || ''}</h4></button>`).join('') : '';
+  el.innerHTML = L.length ? '<h3>Booked by the doctor</h3>' + L.map(({ p, o }) => `<button class="proc booked" data-o="${o.id}"><span class="pn"><b>${o.label}</b><small>${p.name}, ${p.id}</small></span><span class="pb">${p.diagnosis || p.complaint || ''}</span></button>`).join('') : '';
   el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const it = L.find(x => x.o.id === b.dataset.o); booking = it; net.send({ t: 'hosp', op: 'status', oid: it.o.id, status: 'in progress' }); net.send({ t: 'hosp', op: 'updatePatient', id: it.p.id, fields: { status: 'in surgery' } }); start(it.o.part); });
 }
 function start(id) {
