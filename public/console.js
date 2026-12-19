@@ -478,7 +478,7 @@ function onTrackpad(list) {
     const old = tpF.get(id);
     f.base = old ? Math.min(old.base, f.size) : f.size;
     f.down = old ? old.down : false;
-    if (!f.down && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
+    if (!f.down && !forceSeen && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
     else if (f.down && f.size < f.base * 1.3) f.down = false;
   }
   tpF.clear(); for (const [k, v] of now) tpF.set(k, v);
@@ -498,6 +498,24 @@ function onTrackpad(list) {
   }
 }
 let tpLastPress = 0;
+// Force Touch: the web view reports the real force of the trackpad (one value for the whole pad).
+// When it crosses the click level, the fingers whose contact grew the most are the ones pressing.
+let forceSeen = false, force = 0, forceStep = 0;
+function pressingFingers() {
+  const L = [...tpF.values()].filter(f => 'LRM'.includes(f.hand) && !f.down).map(f => ({ f, k: f.size / Math.max(0.05, f.base) })).sort((a, b) => b.k - a.k);
+  if (!L.length) return [];
+  return L.filter((x, i) => i === 0 || x.k > 1.35).map(x => x.f);
+}
+document.addEventListener('webkitmouseforcechanged', e => {
+  if (ctrl !== 'trackpad' || !playing()) return;
+  forceSeen = true;
+  const F = e.webkitForce || 0;
+  // each new step of about half a click while already pressed = another finger joining in
+  const level = F < 0.9 ? 0 : 1 + Math.floor((F - 1) / 0.5);
+  if (level > forceStep) for (const f of pressingFingers().slice(0, level - forceStep)) { f.down = true; tpPress(f.hand); }
+  if (F < 0.5) { forceStep = 0; for (const f of tpF.values()) f.down = false; } else forceStep = Math.max(forceStep, level);
+  force = F;
+});
 function tpPress(zone) {
   const id = zone === 'L' ? '1' : zone === 'R' ? '2' : zone === 'M' ? '3' : null;
   if (!id || !playing()) return;
