@@ -583,6 +583,7 @@ export function buildWorld(scene, def, opts = {}) {
       const tip = VA(a.tip);
       inst.position.copy(tip);
       inst.quaternion.setFromUnitVectors(Y, VA(def.ports[id]).sub(tip).normalize());
+      if (a.roll) inst.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(Y, a.roll));
       inst.userData.setJaw(a.jaw);
       inst.userData.setEnergy(a.energy);
       if (a.energy && Math.random() < 0.6) puff(tip);

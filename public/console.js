@@ -112,7 +112,7 @@ function onNet(m) {
 function nurseRemove(id) {
   const a = arms[id]; if (!a || !a.present) return;
   a.saved = a.status === 'ok' ? a.tip.clone() : a.saved;
-  a.present = false; a.type = null; a.status = 'empty'; a.closed = a.lock = false; a.energy = '';
+  a.present = false; a.type = null; a.status = 'empty'; a.closed = a.lock = false; a.energy = ''; a.roll = 0;
   if (grasp && grasp.arm === id) grasp = null;
   toast(`Bedside: Arm ${id} instrument removed`);
 }
@@ -503,7 +503,14 @@ function onTrackpad(list) {
     const id = h === 'M' ? '3' : h === 'L' ? '1' : '2', a = arms[id];
     if (!a.present || a.status !== 'ok') continue;
     const r = V(1, 0, 0).applyQuaternion(camera.quaternion), u = V(0, 1, 0).applyQuaternion(camera.quaternion), f = V(0, 0, -1).applyQuaternion(camera.quaternion);
-    if (fs.length >= 2) moveTip(id, f.multiplyScalar(dy * 9));        // two fingers on one half: push in / pull back
+    if (fs.length >= 2) {
+      // two fingers twisting inside one zone roll the instrument's wrist, like the master controller's grip
+      const [p, q] = fs, ang = Math.atan2(q.y - p.y, q.x - p.x), ang0 = Math.atan2((q.y - q.dy) - (p.y - p.dy), (q.x - q.dx) - (p.x - p.dx));
+      let dA = ang - ang0; if (dA > Math.PI) dA -= 2 * Math.PI; if (dA < -Math.PI) dA += 2 * Math.PI;
+      const spin = Math.abs(dA) * Math.hypot(q.x - p.x, q.y - p.y), slide = Math.hypot(dx, dy);
+      if (spin > slide * 0.8 && Math.abs(dA) > 0.002) { a.roll = ((a.roll || 0) - dA * 1.5) % (Math.PI * 2); hand = h; continue; }
+      moveTip(id, f.multiplyScalar(dy * 9));        // otherwise two fingers on one zone: push in / pull back
+    }
     else moveTip(id, r.multiplyScalar(dx * 13).addScaledVector(u, dy * 9));
     hand = h;
   }
@@ -825,7 +832,7 @@ function step(dt) {
 function camDir() { return V(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)); }
 function stateObj() {
   const A = {};
-  for (const id in arms) { const a = arms[id]; A[id] = { type: a.type, tip: a.tip.toArray().map(r2), jaw: +a.jaw.toFixed(2), energy: a.energy, present: a.present, status: a.status, req: a.req, lock: a.lock }; }
+  for (const id in arms) { const a = arms[id]; A[id] = { type: a.type, tip: a.tip.toArray().map(r2), jaw: +a.jaw.toFixed(2), energy: a.energy, present: a.present, status: a.status, req: a.req, lock: a.lock, roll: +(a.roll || 0).toFixed(2) }; }
   const step = def.steps[Math.min(G.step, def.steps.length - 1)];
   return {
     t: 'state', proc: G.proc, procName: def.name, arms: A,
