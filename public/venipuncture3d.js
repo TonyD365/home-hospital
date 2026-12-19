@@ -315,7 +315,7 @@ export function runVenipuncture({ p, o }, ctx) {
     const secs = Math.round(((S.endT || performance.now()) - S.startT) / 1000);
     return `<h4>${ok ? 'Sample collected correctly' : 'Sample collected, with errors'}</h4>
       <table class="vprep"><tr><td>Time</td><td>${Math.floor(secs / 60)} min ${secs % 60} s</td></tr><tr><td>Vein</td><td>${S.vein ? VEINS[S.vein].name : '—'}</td></tr>
-      <tr><td>Needle</td><td>${S.gauge} G, ${S.attempts} attempt(s)</td></tr><tr><td>Tourniquet time</td><td>${Math.round(S.tqDur || S.tqT)} s</td></tr>
+      <tr><td>Needle</td><td>${S.gauge} G · ${S.attempts} attempt(s)</td></tr><tr><td>Tourniquet time</td><td>${Math.round(S.tqDur || S.tqT)} s</td></tr>
       <tr><td>Tubes in order</td><td>${S.drawn.map(k => TUBES[k].short).join(' → ')}</td></tr></table>
       ${S.flags.length ? `<ul class="vpflags">${S.flags.map(f => `<li class="${f.kind}">${f.t}</li>`).join('')}</ul>` : '<p class="said">No errors.</p>'}
       ${btn('vSend', 'Send the samples to the lab', 'pri')}`;
