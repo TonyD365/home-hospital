@@ -1,5 +1,5 @@
 // iPad exam devices: X-ray machine and blood draw.
-import { XRAY_PARTS, US_PARTS, CT_PARTS, CASES, DEVICES, makeLabs, connectHosp, esc } from './hosp.js';
+import { XRAY_PARTS, US_PARTS, CT_PARTS, CASES, DEVICES, INFUSIONS, makeLabs, randomCase, connectHosp, esc } from './hosp.js';
 import { runDevice } from './devices2.js';
 import { icon } from './icons.js';
 import { Ultrasound, CTVolume, CT_WINDOWS } from './imaging.js';
@@ -55,6 +55,7 @@ function pending() {
   for (const p of H.patients) for (const o of p.orders) if ((o.type === mode || o.type === 'dev' && (o.part === mode || mode === 'mri' && o.part.startsWith('mri_'))) && (o.status === 'ordered' || o.status === 'in progress')) out.push({ p, o });
   return out;
 }
+const QPARTS = { xray: XRAY_PARTS, us: US_PARTS, ct: CT_PARTS, mri: { mri_head: DEVICES.mri_head, mri_abdomen: DEVICES.mri_abdomen }, pump: INFUSIONS, blood: { full: { label: 'Full panel' }, cbc: { label: 'Blood count (CBC)' } } };
 function renderWorklist() {
   if (!mode) return renderModes();
   const MN = { xray: ['X-RAY', 'X-ray'], blood: ['PHLEBOTOMY', 'blood test'], us: ['ULTRASOUND', 'ultrasound'], ct: ['CT', 'CT'], mri: ['MRI', 'MRI'] }[mode] || [DEVICES[mode].label.toUpperCase(), DEVICES[mode].label];
@@ -64,7 +65,21 @@ function renderWorklist() {
   $('main').innerHTML = `<div class="wl allow-scroll">${L.map(({ p, o }) => `<button class="wli" data-o="${o.id}">
       <div class="big">${icon(o.type === 'dev' ? (DEVICES[o.part] || {}).icon || 'dot' : mode === 'xray' ? (XRAY_PARTS[o.part] || {}).icon || 'xray' : mode === 'us' ? 'us' : mode === 'ct' ? 'ct' : 'blood', 30)}</div><h3>${esc(o.label)}</h3>
       <div>${esc(p.name)} <small>· ${esc(p.age)}${esc(p.sex)} · ${p.id}</small></div><small>${o.status}</small></button>`).join('')
-    || `<div class="dvempty">No ${MN[1]} orders.<br><small>The doctor orders them from the workstation; they show up here automatically.</small></div>`}</div>`;
+    || `<div class="dvempty">No ${MN[1]} orders.<br><small>The doctor orders them from the workstation; they show up here automatically.</small></div>`}
+    <div class="quick"><h3>Start now, no doctor needed</h3>
+      <label>Patient case<select id="qCase"><option value="random">Random (secret)</option>${Object.entries(CASES).map(([k, c]) => `<option value="${k}">${esc(c.label)}</option>`).join('')}</select></label>
+      ${QPARTS[mode] ? `<label>Exam<select id="qPart">${Object.entries(QPARTS[mode]).map(([k, x]) => `<option value="${k}">${esc(x.label)}</option>`).join('')}</select></label>` : ''}
+      <button class="ok" id="qGo">Start</button></div></div>`;
+  $('qGo').onclick = () => {
+    const scenario = $('qCase').value === 'random' ? randomCase() : $('qCase').value;
+    const part = $('qPart') ? $('qPart').value : mode;
+    const p = { id: 'PRACTICE', name: 'Practice patient', age: 30, sex: '', scenario, orders: [] };
+    const o = { id: null, type: ['xray', 'us', 'ct', 'blood'].includes(mode) ? mode : 'dev', part, drug: mode === 'pump' ? part : undefined, label: (QPARTS[mode] && QPARTS[mode][part] || DEVICES[part] || {}).label || MN[1], status: 'in progress', practice: true };
+    if (o.type === 'dev' && mode === 'pump') o.part = 'pump';
+    const it = { p, o }; job = it;
+    if (o.type === 'dev') return startDev(it);
+    ({ xray: runXray, blood: runBlood, us: runUS, ct: runCT })[mode](it);
+  };
   $('main').querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
     const it = L.find(x => x.o.id === b.dataset.o);
     job = it; op({ op: 'status', oid: it.o.id, status: 'in progress' });
@@ -83,7 +98,7 @@ function startDev(it) {
     toast, cleanup: f => cleans.push(f),
     done: result => {
       exit(); op({ op: 'result', oid: it.o.id, result });
-      beep(1200, 0.08); job = null; toast('Sent to the doctor workstation'); $('back').onclick = back0; renderWorklist();
+      beep(1200, 0.08); job = null; toast(it.o.practice ? 'Practice finished' : 'Sent to the doctor workstation'); $('back').onclick = back0; renderWorklist();
     },
   };
   const back0 = $('back').onclick;
