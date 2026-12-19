@@ -281,7 +281,7 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort, beg
     for (const e of C.events) if (!e.done) critical.push(`Unresolved: ${e.name}`); else if (e.resp > 45) critical.push(`Slow response to ${e.name} (${Math.round(e.resp)} s)`);
     for (const c of G.comp) critical.push(`Injury: ${c}`);
     if (G.bloodLoss > 200) critical.push(`Blood loss ${Math.round(G.bloodLoss)} mL (expected under 100 mL)`);
-    if (def.id === 'appendectomy' && C.lowIapT < 3 && ok) critical.push('Haemostasis was not checked at low pressure (8 mmHg) before finishing');
+    if (['appendectomy', 'hernia', 'chole'].includes(def.id) && C.lowIapT < 3 && ok) critical.push('Haemostasis was not checked at low pressure (8 mmHg) before finishing');
     if (cf.cardiac && C.gateMiss) critical.push(`Tried to change bypass without heparin or de-airing (${C.gateMiss}×)`);
     if (cf.cardiac && ok && !C.protamine) critical.push('Heparin was not reversed with protamine after coming off bypass');
     if (cf.wit && C.wit > 25 * 60) critical.push(`Warm ischaemia ${fmtT(C.wit)} (keep under 25 minutes)`);
