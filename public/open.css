@@ -1,0 +1,36 @@
+/* Open surgery page (shares the console layout in style.css) */
+body.open #side { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+body.open #steps { font-size: 12.5px; }
+body.open #cur h3 { margin: 4px 0; font-size: 15px; color: #f1efe8; }
+body.open #cur p { margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: #c9d0d3; }
+body.open #cur button { width: 100%; margin-top: 4px; }
+.tray h4 { margin: 8px 0 4px; font-size: 11.5px; font-weight: 600; color: #8f9ba0; }
+.tray div { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.tray button { text-align: left; font-size: 12px; padding: 6px 7px; border-radius: 6px; background: #1d2629; color: #d6dcde; border: 1px solid #2c383c; cursor: pointer; }
+.tray button.on { background: #24434a; border-color: #4f8f9b; color: #fff; }
+.tray kbd { display: inline-block; min-width: 18px; margin-right: 5px; font: 600 10.5px/16px ui-sans-serif, system-ui; text-align: center; background: #0f1416; border-radius: 4px; color: #9fb1b6; }
+#msgs { font-size: 12px; display: flex; flex-direction: column; gap: 3px; min-height: 60px; }
+#msgs div { padding: 4px 7px; border-radius: 5px; background: #172022; color: #c7cfd2; }
+#msgs .good { color: #9fdcb0; } #msgs .warn { color: #f0cf8a; } #msgs .bad { color: #f0a094; }
+.hand { position: absolute; bottom: 22px; left: 22px; min-width: 190px; padding: 9px 12px; border-radius: 10px; background: rgba(14,19,21,.82); color: #dfe5e7; font-size: 13px; display: flex; align-items: center; gap: 9px; pointer-events: none; }
+.hand.r { left: auto; right: 360px; }
+.hand b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: #2a3a3e; font-size: 12px; }
+.hand i { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.hand.cut i { background: #e9c040; color: #222; } .hand.coag i { background: #4c8cf2; color: #fff; }
+#touchHands { display: none; position: absolute; bottom: 74px; left: 50%; transform: translateX(-50%); gap: 6px; background: rgba(14,19,21,.8); padding: 6px; border-radius: 12px; }
+body.touch #touchHands { display: flex; }
+#touchHands button { padding: 12px 22px; font-size: 15px; border-radius: 8px; border: 0; background: #23302f; color: #dfe5e7; }
+#touchHands button.on { background: #3d7f86; color: #fff; }
+body.open #tpMap { display: none; }
+body.open.tp #tpMap { display: grid; }
+.startcard { max-width: 760px; }
+.startcard h1 { margin: 0 0 6px; }
+.pickproc .big { width: 100%; padding: 16px; font-size: 17px; text-align: left; }
+.pickproc small { display: block; font-size: 12.5px; opacity: .8; margin-top: 3px; font-weight: 400; }
+.howto { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; font-size: 13px; line-height: 1.45; }
+.howto b { display: block; margin-bottom: 2px; }
+.card.report { max-width: 820px; max-height: 88vh; overflow-y: auto; }
+.card.report ul.bad li { color: #e98b7d; } .card.report ul.warn li { color: #d9b56a; }
+.card.report .log { max-height: 220px; overflow-y: auto; font-size: 12.5px; background: #161c1e; border-radius: 8px; padding: 8px; }
+.card.report .log div span { display: inline-block; width: 48px; color: #7f8b8f; }
+@media (max-width: 1000px) { .hand.r { right: 22px; bottom: 70px; } }

@@ -12,8 +12,8 @@ PUB = os.path.join(HERE, 'public')
 MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
         '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.jpg': 'image/jpeg'}
 ROUTES = {'/': '/index.html', '/console': '/console.html', '/bedside': '/bedside.html', '/nurse': '/bedside.html',
-          '/doctor': '/doctor.html', '/device': '/device.html', '/ipad': '/index.html', '/app': '/app.html'}
-ROLES = ['bedside', 'console', 'doctor', 'device', 'trackpad', 'app']
+          '/doctor': '/doctor.html', '/device': '/device.html', '/ipad': '/index.html', '/app': '/app.html', '/open': '/open.html'}
+ROLES = ['bedside', 'console', 'doctor', 'device', 'trackpad', 'app', 'open']
 FIELDS = ['name', 'age', 'sex', 'complaint', 'vitals', 'notes', 'diagnosis', 'plan', 'status', 'scenario', 'allergies',
           'history', 'meds', 'bed', 'blood', 'weight', 'attending', 'vitalsLog', 'soap', 'exam', 'icd']
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -166,7 +166,7 @@ class HospitalServer:
         if t == 'hosp': self.hosp_op(m); return
         if c.role == 'trackpad':
             for o in list(self.clients):
-                if o.role == 'console': o.send(txt)
+                if o.role in ('console', 'open'): o.send(txt)
             return
         if c.role not in ('console', 'bedside'): return
         to = 'bedside' if c.role == 'console' else 'console'

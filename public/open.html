@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Open Surgery — MedSim Lab</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="open.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<link rel="icon" href="icon-512.png">
+</head>
+<body class="console open">
+<div id="viewer">
+  <canvas id="c"></canvas>
+  <div id="topC"><span id="clock">00:00</span><span id="modeTag"></span></div>
+  <div id="toasts"></div>
+  <div id="handL" class="hand"><b>L</b><span></span><i></i></div>
+  <div id="handR" class="hand r"><b>R</b><span></span><i></i></div>
+  <div id="tpMap"><i class="q">Q · CUT</i><i class="m">VIEW</i><i class="e">E · COAG</i><i class="l">LEFT HAND</i><i class="r">RIGHT HAND</i></div>
+  <div id="lockHint">Click the view to take control (Esc releases the mouse)</div>
+  <div id="touchHands"><button data-h="L">Left hand</button><button data-h="R" class="on">Right hand</button></div>
+
+  <div id="side">
+    <h2 id="procTitle">Open appendicectomy</h2>
+    <ol id="steps"></ol>
+    <div id="cur"></div>
+    <div id="vitals"><div>HR <b id="vHR">78</b></div><div>NIBP <b id="vBP">124/78</b></div><div>SpO₂ <b id="vSp">99</b></div><div>EBL <b id="vEBL">0</b></div></div>
+    <div class="tray"><h4>Right hand</h4><div id="trayR"></div><h4>Left hand</h4><div id="trayL"></div></div>
+    <div id="msgs"></div>
+    <div class="row"><span id="ctrlTag"></span><button id="fsBtn" class="ghost">Fullscreen (F)</button></div>
+  </div>
+</div>
+<div id="startOv" class="overlay show">
+  <div class="card startcard">
+    <h1>Open surgery</h1>
+    <p class="muted">You operate with your own two hands. Every layer is opened, and closed again, the way it is done in theatre.</p>
+    <div class="pickproc"><button id="goAppx" class="primary big">Open appendicectomy<small>Acute appendicitis · gridiron / Lanz incision</small></button></div>
+    <div class="opts"><label><input type="checkbox" id="optBeginner" checked> Beginner mode — highlight what to work on</label></div>
+    <div class="howto">
+      <div><b>Trackpad</b>Bottom left moves the left hand, bottom right the right hand. Press down in a zone to close that instrument. Top middle moves the view; top corners are the diathermy pedals (Q cut, E coag).</div>
+      <div><b>Mouse</b>Move = right hand, hold Shift = left hand. Left button closes the instrument in the hand you move; right button holds the left hand. Two-finger scroll pans, pinch zooms.</div>
+      <div><b>Tablet</b>Choose the hand at the bottom, then touch and hold where it should work. Two fingers pan the view.</div>
+      <div><b>Keys</b>1–7 right-hand instruments, Shift+1–4 left-hand, Q / E diathermy mode, F fullscreen.</div>
+    </div>
+  </div>
+</div>
+<script type="module" src="open3d.js"></script>
+<script type="module" src="i18n.js?v=3"></script>
+</body>
+</html>

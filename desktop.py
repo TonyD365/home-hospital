@@ -114,7 +114,7 @@ class DesktopApp:
     def url(self, path): return f'http://127.0.0.1:{self.port}{path}'
 
     def open_window(self, path, title):
-        big = path.startswith('/console')
+        big = path.startswith('/console') or path.startswith('/open')
         webview.create_window(title, self.url(path), js_api=self.api, width=1440 if big else 1280, height=900 if big else 820,
                               min_size=(1024, 680), background_color='#0E1114' if big else '#F3F4F6', text_select=not big)
 
