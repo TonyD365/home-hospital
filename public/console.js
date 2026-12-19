@@ -557,7 +557,7 @@ function lockPointer() {
 }
 function unlockPointer() {
   if (natLock) { natLock = false; window.pywebview.api.cursor(false); canvas.style.cursor = ''; }
-  unlockPointer();
+  try { document.exitPointerLock(); } catch (e) {}
 }
 const isLocked = () => natLock || !!document.pointerLockElement;
 addEventListener('keydown', e => { if (e.code === 'Escape' && natLock) unlockPointer(); });
@@ -574,9 +574,13 @@ function moveDelta(e) {
 }
 const locked = () => ctrl === 'split' || ctrl === 'trackpad' || isLocked();
 canvas.addEventListener('click', () => { if (ctrl !== 'split' && G && G.started && !G.over && !isLocked()) lockPointer(); });
-document.addEventListener('mousemove', e => {
+// desktop app: the cursor is frozen by the system and the raw mouse motion is pushed in here
+window.__natMove = (dx, dy) => { if (natLock) onMove(null, dx, dy); };
+document.addEventListener('mousemove', e => { if (!natLock) onMove(e); });
+function onMove(e, ndx, ndy) {
   if (!playing() || !locked() || ctrl === 'trackpad') return;
-  const [dx, dy] = moveDelta(e);
+  const [dx, dy] = e ? moveDelta(e) : [ndx, ndy];
+  if (!e && ctrl === 'split') return;
   if (ctrl === 'split' && !keys.KeyC) { const z = zoneHand(e); if (!z) return; hand = z; }
   if (keys.KeyC) { cam.yaw -= dx * 0.003; cam.pitch = clamp(cam.pitch - dy * 0.003, -1.5, -0.15); return; }
   if (keys.Space) return;
@@ -585,7 +589,7 @@ document.addEventListener('mousemove', e => {
   const s = 0.012;
   const r = V(1, 0, 0).applyQuaternion(camera.quaternion), u = V(0, 1, 0).applyQuaternion(camera.quaternion);
   moveTip(id, r.multiplyScalar(dx * s).addScaledVector(u, -dy * s));
-});
+}
 document.addEventListener('wheel', e => {
   e.preventDefault();
   if (!playing() || ctrl === 'trackpad') return;

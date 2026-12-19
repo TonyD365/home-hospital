@@ -53,10 +53,39 @@ class Api:
 
     # Native pointer lock for the console (the system web view has no Pointer Lock API).
     def cursor(self, hide):
+        """Lock the pointer: freeze the system cursor inside the window and stream the raw
+        mouse/trackpad motion into the page, so fast moves can never leave the window."""
         if platform.system() != 'Darwin': return
         try:
-            import Quartz
-            (Quartz.CGDisplayHideCursor if hide else Quartz.CGDisplayShowCursor)(Quartz.CGMainDisplayID())
+            import Quartz, AppKit
+            w = webview.active_window()
+            if hide:
+                if getattr(self, '_mon', None): return
+                f = w.native.frame() if hasattr(w, 'native') else None
+                if f is not None:
+                    scr = AppKit.NSScreen.screens()[0].frame().size.height
+                    Quartz.CGWarpMouseCursorPosition((f.origin.x + f.size.width / 2, scr - (f.origin.y + f.size.height / 2)))
+                Quartz.CGDisplayHideCursor(Quartz.CGMainDisplayID())
+                Quartz.CGAssociateMouseAndMouseCursorPosition(False)
+                self._acc = [0.0, 0.0]
+                mask = (AppKit.NSEventMaskMouseMoved | AppKit.NSEventMaskLeftMouseDragged | AppKit.NSEventMaskRightMouseDragged | AppKit.NSEventMaskOtherMouseDragged)
+                def on(ev):
+                    self._acc[0] += ev.deltaX(); self._acc[1] += ev.deltaY(); return ev
+                self._mon = AppKit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_(mask, on)
+                def pump():
+                    import time
+                    while getattr(self, '_mon', None):
+                        dx, dy = self._acc; self._acc = [0.0, 0.0]
+                        if dx or dy:
+                            try: w.evaluate_js(f'window.__natMove&&window.__natMove({dx:.2f},{dy:.2f})')
+                            except Exception: pass
+                        time.sleep(1 / 120)
+                threading.Thread(target=pump, daemon=True).start()
+            else:
+                if getattr(self, '_mon', None): AppKit.NSEvent.removeMonitor_(self._mon)
+                self._mon = None
+                Quartz.CGAssociateMouseAndMouseCursorPosition(True)
+                Quartz.CGDisplayShowCursor(Quartz.CGMainDisplayID())
         except Exception: pass
 
     def warp(self, x, y):

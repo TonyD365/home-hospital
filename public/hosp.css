@@ -465,3 +465,37 @@ table.ward td{border-bottom-color:var(--line)}
 .doctor .banner{background:#fff;box-shadow:none;border-bottom:1px solid var(--line)}
 .doctor .av{background:var(--brand)}
 .tag{text-transform:none;letter-spacing:0;font-size:11px}
+
+/* ===== 3D endoscopy ===== */
+.sc3{display:grid;grid-template-columns:1fr 360px;height:100%;gap:12px;padding:12px;box-sizing:border-box;background:var(--casing)}
+.sc3view{position:relative;background:#000;border-radius:12px;overflow:hidden;box-shadow:0 0 0 6px #2b302f,0 0 0 7px #8d918a}
+.sc3view canvas{width:100%;height:100%;display:block}
+.sc3osd{position:absolute;right:18px;top:16px;color:#e6e6e6;font:14px/1.5 "DIN Alternate","Bahnschrift",-apple-system,sans-serif;text-align:right;text-shadow:0 1px 2px #000}
+.sc3msg{position:absolute;left:18px;bottom:16px;color:#ffe08a;font:600 14px -apple-system,"PingFang SC",sans-serif}
+.sc3ctl{display:flex;flex-direction:column;gap:10px;overflow:auto;color:var(--ink)}
+.handle{background:#2b3033;border-radius:14px;padding:12px;color:#e8ebe7;box-shadow:inset 0 -3px 0 #181b1d}
+.hlab{font-size:13px;font-weight:600;margin-bottom:8px}.hlab small{display:block;font-weight:400;color:#a9b1ad;font-size:11.5px}
+.knobs{display:flex;gap:10px;justify-content:space-around}
+.knob3{display:flex;flex-direction:column;align-items:center;gap:2px;touch-action:none;cursor:ns-resize;user-select:none}
+.knob3 svg{width:118px;height:118px}.knob3.small svg{width:92px;height:92px}
+.knob3 b{font-size:12px;font-weight:600}.knob3 span{font:13px "DIN Alternate","Bahnschrift",sans-serif;color:#b9e2d9}
+.kring{fill:#1d2124;stroke:#4a5255;stroke-width:2}.kcog{fill:#4a5255}.kcap{fill:#3a4144;stroke:#5a6366;stroke-width:2}.kptr{stroke:#e2a11b;stroke-width:6;stroke-linecap:round}
+.valves{display:flex;gap:10px;margin-top:10px}
+.valve{flex:1;border-radius:40px;height:74px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:12.5px;font-weight:600;touch-action:none;user-select:none;cursor:pointer}
+.valve.aw{background:#2e5fa8;color:#fff;box-shadow:inset 0 -4px 0 #1d3f73}.valve.aw .vtop{flex:1.2;display:grid;place-items:center;border-bottom:1px dashed rgba(255,255,255,.35);width:100%}.valve.aw .vbot{flex:1;display:grid;place-items:center}
+.valve.aw.on{background:#4a80d0}.valve.aw.water{background:#7fb3f0;box-shadow:none;transform:translateY(3px)}
+.valve.su{background:#b8392e;color:#fff;box-shadow:inset 0 -4px 0 #7d2219}.valve.su.on{background:#d9564a;box-shadow:none;transform:translateY(3px)}
+.tube{position:relative;height:150px;border-radius:40px;background:#121416;overflow:hidden;touch-action:none;cursor:grab;box-shadow:inset 0 0 0 2px #3a4144}
+.tmarks{position:absolute;inset:0 30%;background:repeating-linear-gradient(to bottom,transparent 0 54px,#e8ebe7 54px 57px,transparent 57px 60px);background-color:#1b1e21;border-radius:20px}
+.tgrip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#8e9894;font-size:12px;pointer-events:none}
+.sc3th{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.sc3th img{width:100%;border-radius:50%}
+.sc3keys{font-size:11.5px;color:var(--ink-2);line-height:1.4}
+@media (orientation:portrait){.sc3{grid-template-columns:100%;grid-template-rows:1fr auto}}
+
+.scopehand{background:#e4e7e1;border:1px solid var(--casing-edge);border-radius:12px;padding:8px 10px}
+.ctrlsvg{width:100%;max-height:330px;display:block;touch-action:none;user-select:none}
+.knobg{cursor:grab}.cap{cursor:pointer}.cap.on .capTop,.cap.water .capTop{transform:translateY(5px)}.cap.water .awHole{fill:#7fd0ff}
+.clab{font:600 11px -apple-system,"PingFang SC",sans-serif;fill:#3b4542;text-anchor:middle}
+.klab{font:13px "DIN Alternate","Bahnschrift",-apple-system,sans-serif;fill:#1c6f66;text-anchor:middle}
+.hhint{font-size:12px;color:var(--ink-2);line-height:1.45;margin:4px 0 2px}
+.tubecv{width:100%;height:170px;display:block;touch-action:none;cursor:ns-resize}

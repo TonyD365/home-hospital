@@ -4,6 +4,7 @@ import { CASES, DEVICES, INFUSIONS, LAB_TESTS, physio, makeLabs, esc } from './h
 import { Heart, LEADS, RHYTHMS, SHOCKABLE, renderECG, Sweep } from './ecg.js';
 import { CTVolume } from './imaging.js';
 import { beep } from './common.js';
+import { runScope3D } from './scope3d.js';
 
 let AC = null;
 const ac = () => { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; };
@@ -429,6 +430,7 @@ const LESION = { ulcer: { kind: 'egd', at: 44, ang: 2.2, label: 'Ulcer with a vi
 function runScope({ p, o }, env, kind) {
   const C = CASES[p.scenario] || {}, les = Object.values(LESION).find(l => l.kind === kind && (C.scope || {})[kind] && LESION[(C.scope || {})[kind]] === l) || null;
   const segs = SEGS[kind], END = segs[segs.length - 1][0];
+  return runScope3D({ p, o }, env, kind, les);
   env.head(kind === 'egd' ? 'Gastroscope' : 'Colonoscope', p.name);
   env.main.innerHTML = `<div class="xr"><div class="xrview" id="scV" style="touch-action:none"><canvas id="scC"></canvas><div class="xrhud" id="scH"></div></div>
     <div class="xrpanel"><div class="tech" id="scStep">Drag on the picture to steer toward the dark opening. Hold ADVANCE to push the scope in.</div>
