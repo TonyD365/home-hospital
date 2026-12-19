@@ -281,6 +281,7 @@ export function runVenipuncture({ p, o }, ctx) {
   let down = null;
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId); const hp = hitArm(e); down = { y: e.clientY, L: S.L, hp };
+    if (S.step === 10) S.pressing = true;
     if (S.step === 2 && hp) {
       const x = hp.x; S.tqX = x; tq.visible = true; const r = R(x); tq.position.set(x, OY(x), 0); tq.userData.band.scale.set(r * SY + 0.06, 1, r * SZ + 0.06);
       tq.userData.loop.position.set(0.3, r * SY + 0.25, -0.6); tq.userData.tail.position.set(0.6, r * SY + 0.2, 1.4);
