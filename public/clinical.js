@@ -105,7 +105,7 @@ export function createClinical({ def, patient, toast, msgOut, beep, onAbort }) {
     let el = $('team');
     if (el) { el.remove(); return; }
     el = document.createElement('div'); el.id = 'team'; el.className = 'teampanel';
-    el.innerHTML = `<h3>Team <small>tell the team what you need (T to close)</small></h3>${ACTIONS.map(([g, L]) => `<div class="tg"><b>${g}</b>${L.map(([k, v]) => `<button data-a="${k}">${v}</button>`).join('')}</div>`).join('')}`;
+    el.innerHTML = `<h3>Team <small>Tell the team what you need. Press T to close.</small></h3>${ACTIONS.map(([g, L]) => `<div class="tg"><b>${g}</b>${L.map(([k, v]) => `<button data-a="${k}">${v}</button>`).join('')}</div>`).join('')}`;
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
     document.body.appendChild(el);
   }
