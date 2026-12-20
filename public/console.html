@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surgeon Console — MedSim Lab</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="codeblue.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<link rel="icon" href="icon-512.png">
 </head>
 <body class="console">
 <div id="viewer">
@@ -27,7 +28,8 @@
   <div id="side">
     <h2 id="procTitle"></h2>
     <ol id="steps"></ol>
-    <div id="vitals"><div>HR <b id="vHR">74</b></div><div>BP <b id="vBP">120/80</b></div><div>EBL <b id="vEBL">0</b> ml</div></div>
+    <div id="vitals"><div>HR <b id="vHR">74</b></div><div>NIBP <b id="vBP">120/80</b></div><div>SpO₂ <b id="vSp">99</b></div><div>EtCO₂ <b id="vCO2">35</b></div><div>IAP <b id="vIAP">0</b></div><div>EBL <b id="vEBL">0</b></div></div>
+    <button id="teamBtn" class="ghost">Team (T)</button>
     <div id="nurse"></div>
     <div class="row"><span id="tpStatus"></span></div>
     <div class="row"><span id="net">…</span><button id="fsBtn" class="ghost">Fullscreen (F)</button></div>
@@ -43,7 +45,7 @@
   </div>
 </div>
 
-<div id="picker" class="overlay"><div class="card"><h2 id="pickTitle"></h2><div id="pickList"></div><p class="muted">Press a number or letter · Esc to cancel. The bedside nurse swaps it on the iPad.</p></div></div>
+<div id="picker" class="overlay"><div class="card"><h2 id="pickTitle"></h2><div id="pickList"></div><p class="muted">Press a number or letter · Esc to cancel. The bedside nurse swaps it on the tablet.</p></div></div>
 
 <div id="help" class="overlay"><div class="card wide">
   <h2>Surgeon console controls</h2>
@@ -67,11 +69,11 @@
 
 <div id="start" class="overlay show"><div class="card wide">
   <div class="brand">Surgeon console <span>· select a case</span></div>
-  <p class="lead">A second player is the scrub nurse, using the iPad laid on the patient: docking, instrument exchanges, scope cleaning, suction and specimen retrieval.</p>
-  <p class="muted">iPad (same Wi-Fi): open <span id="ipadUrl">…</span> in Safari. No iPad? An auto-nurse fills in.</p>
+  <p class="lead">A second player is the scrub nurse, using the tablet laid on the patient: docking, instrument exchanges, scope cleaning, suction and specimen retrieval.</p>
+  <p class="muted">Tablet (same Wi-Fi): open <span id="ipadUrl">…</span> in Safari.</p><p class="muted">No bedside connected? An auto-nurse fills in.</p>
   <div class="opts"><label><input type="checkbox" id="optBeginner" checked> Beginner mode — highlight what to work on</label>
     <label><input type="checkbox" id="optPro"> PRO mode — real damage: pushing too hard tears tissue, pulling too hard rips it, stray energy burns, and you sew every stitch by hand (needle in, needle out, catch it, pass it back, wrap the knot)</label>
-    <label>Controls <select id="optCtrl"><option value="trackpad">Mac trackpad: left half of the pad = left hand, right half = Arm 2 (both at once)</option><option value="split">Trackpad split: left half = left hand, right half = right hand</option><option value="classic">Classic: mouse + Tab to switch hands</option></select></label></div>
+    <label>Controls <select id="optCtrl"><option value="trackpad">Mac trackpad: bottom-left Arm 1, bottom-right Arm 2, top-middle Arm 3, top corners Q / E pedals (all at once)</option><option value="split">Trackpad split: left half = left hand, right half = right hand</option><option value="classic">Classic: mouse + Tab to switch hands</option></select></label></div>
   <div id="bookings" class="bookings"></div>
   <div id="procs"></div>
   <p class="muted">Press <kbd>H</kbd> during the operation for controls.</p>

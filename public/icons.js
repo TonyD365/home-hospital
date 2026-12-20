@@ -25,6 +25,15 @@ const P = {
   abdomen: '<path d="M7 4c-1 5-1 11 0 16M17 4c1 5 1 11 0 16"/><circle cx="12" cy="13" r="1"/><path d="M9 8h6"/>',
   head: '<path d="M7 17c-2-2-3-4-3-7a8 8 0 0 1 16 0c0 2-.6 3.5-1.5 4.8L19 18h-3v3H9v-3"/>',
   bone: '<path d="M8 6.5a2 2 0 1 0-3 1.7L15.8 19a2 2 0 1 0 3.2-2.2l-.1-.1a2 2 0 1 0-1.7-3L6.5 3.2A2 2 0 1 0 5.1 6.3"/>',
+  lung: '<path d="M12 4v7"/><path d="M12 11c-1 2-3 2-4 1"/><path d="M12 11c1 2 3 2 4 1"/><path d="M8.5 7C5 8 4 13 4.5 17.5c.2 1.6 2 2 3.2 1.2L10 17V10"/><path d="M15.5 7C19 8 20 13 19.5 17.5c-.2 1.6-2 2-3.2 1.2L14 17V10"/>',
+  drip: '<rect x="8" y="3" width="8" height="9" rx="1.5"/><path d="M12 12v3"/><path d="M10.5 15h3l-.5 3h-2z"/><path d="M12 18v3"/><path d="M10 7h4"/>',
+  scope: '<path d="M4 20c0-6 4-6 6-9s1-6 4-7"/><circle cx="16.5" cy="4.5" r="2"/><path d="M3 20h4"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  ear: '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0"/><path d="M10 9a2 2 0 0 1 4 0c0 1.5-2 2-2 3.5"/>',
+  ecg: '<path d="M2 12h4l2-5 3 10 2-7 1.5 2H22"/>',
+  steth: '<path d="M6 3v5a4 4 0 0 0 8 0V3"/><path d="M10 12v3a4 4 0 0 0 8 0v-2"/><circle cx="18" cy="11" r="2"/>',
+  mri: '<rect x="3" y="5" width="18" height="14" rx="7"/><circle cx="12" cy="12" r="3.5"/><path d="M3 19h18"/>',
+  zap: '<path d="M13 2L5 13.5h6L10 22l9-12h-6z"/>',
   kidney: '<path d="M14 5c-4-2-9 1-9 7s5 9 9 7c-2-2-2-4 0-5s3 0 4-2-2-5-4-7z"/>',
 };
 export function icon(name, size = 20, cls = '') {

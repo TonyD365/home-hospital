@@ -310,8 +310,34 @@ export function buildWorld(scene, def, opts = {}) {
   const restQ = new THREE.Quaternion().setFromUnitVectors(X, restDir);
   const pg = new THREE.Group(); pg.position.copy(N); pg.quaternion.copy(restQ); root.add(pg);
   const pmat = wet(pv.tex);
-  const body = mk(sphere, pmat, pg); body.scale.set(len / 2, pv.r, pv.r); body.position.x = len / 2;
-  const neck = mk(sphere, pmat, pg); neck.scale.set(0.8, pv.r * 0.6, pv.r * 0.6); neck.position.x = 0.4;
+  if (pv.loop) {
+    // a loop of small bowel: two limbs run from the abdomen into the defect and turn back on themselves at the apex,
+    // with the mesentery (fat + arcade vessels) fanned between them
+    const r = pv.r * 0.55, d = r * 1.25, back = 5.5;
+    const limb = sgn => { const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, x = -back + (len - d + back) * t; pts.push(V(x, -Math.max(0, -x) * 0.28 + Math.sin(t * 6 + sgn) * 0.08, sgn * d * (1 + Math.max(0, -x) * 0.12))); } return pts; };
+    const L1 = limb(1), L2 = limb(-1), apex = [];
+    for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 - Math.PI * i / 12; apex.push(V(len - d + Math.cos(a) * d, 0, Math.sin(a) * d)); }
+    const path = [...L1, ...apex.slice(1, -1), ...L2.slice().reverse()];
+    const bmat = wet(pv.tex, { color: new THREE.Color(0xf2a596) });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 160, r, 20, false), bmat);
+    tube.castShadow = tube.receiveShadow = true; pg.add(tube);
+    // circular folds show faintly through the wall as rings
+    const ringMat = wet(pv.tex, { color: new THREE.Color(0xd98f80), transparent: true, opacity: 0.35 });
+    for (let i = 2; i < path.length - 2; i += 3) { const q = new THREE.Mesh(new THREE.TorusGeometry(r * 1.002, r * 0.025, 6, 20), ringMat); q.position.copy(path[i]); q.lookAt(path[i + 1]); pg.add(q); }
+    // mesentery
+    const mc = document.createElement('canvas'); mc.width = mc.height = 256; const g = mc.getContext('2d');
+    g.fillStyle = '#e8c27a'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(250,220,140,${0.3 + Math.random() * 0.4})`; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 10, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(150,25,35,.85)'; g.lineWidth = 2.5;
+    for (let k = 0; k < 6; k++) { const y = 20 + k * 42; g.beginPath(); g.moveTo(0, 128 + (y - 128) * 0.2); g.quadraticCurveTo(140, y, 256, y); g.stroke(); }
+    g.lineWidth = 1.5; for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(256, 20 + k * 36, 18, Math.PI / 2, Math.PI * 1.5); g.stroke(); }
+    const mt = new THREE.CanvasTexture(mc); mt.colorSpace = THREE.SRGBColorSpace;
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(len - d + back - 0.3, d * 2 - r * 0.6), new THREE.MeshPhysicalMaterial({ map: mt, roughness: 0.35, clearcoat: 0.7, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
+    sheet.rotation.x = -Math.PI / 2; sheet.position.set((len - d - back) / 2 - 0.15, -r * 0.2, 0); pg.add(sheet);
+  } else {
+    const body = mk(sphere, pmat, pg); body.scale.set(len / 2, pv.r, pv.r); body.position.x = len / 2;
+    const neck = mk(sphere, pmat, pg); neck.scale.set(0.8, pv.r * 0.6, pv.r * 0.6); neck.position.x = 0.4;
+  }
 
   // dissection targets
   const dis = def.dissect.map(d => {
@@ -345,16 +371,20 @@ export function buildWorld(scene, def, opts = {}) {
   // mesh (hernia)
   let meshObj = null, tackObjs = [];
   if (def.mesh) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'); g.fillStyle = 'rgba(240,248,255,0.55)'; g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = 'rgba(80,140,255,0.95)'; g.lineWidth = 2;
-    for (let i = 0; i <= 256; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
+    // knitted polypropylene: fine translucent white weave with blue orientation stripes
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'); g.clearRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(245,247,250,0.85)'; g.lineWidth = 1.1;
+    for (let i = -512; i <= 1024; i += 7) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 512); g.stroke(); g.beginPath(); g.moveTo(i, 512); g.lineTo(i + 256, 0); g.stroke(); }
+    g.fillStyle = 'rgba(240,244,248,0.18)'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(40,90,200,0.9)'; g.lineWidth = 3;
+    for (const y of [170, 342]) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
     const mt = new THREE.CanvasTexture(c); mt.colorSpace = THREE.SRGBColorSpace;
     meshObj = def.mesh.kind === 'ring'
       ? mk(new THREE.TorusGeometry(def.mesh.size[0] / 2, 0.16, 12, 48), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.7 }))
       : def.mesh.kind === 'patch'
         ? mk(new THREE.CircleGeometry(def.mesh.size[0] / 2, 40), wet('leaflet', { side: THREE.DoubleSide }))
-        : mk(new THREE.PlaneGeometry(def.mesh.size[0], def.mesh.size[1]), new THREE.MeshStandardMaterial({ map: mt, transparent: true, side: THREE.DoubleSide, roughness: 0.6 }));
+        : mk(new THREE.PlaneGeometry(def.mesh.size[0], def.mesh.size[1]), new THREE.MeshStandardMaterial({ map: mt, transparent: true, alphaTest: 0.05, depthWrite: false, side: THREE.DoubleSide, roughness: 0.55 }));
     meshObj.visible = false;
     tackObjs = def.tacks.map(p => {
       const m = mk(new THREE.TorusGeometry(0.22, 0.06, 8, 16), new THREE.MeshStandardMaterial({ color: 0x3355ff, roughness: 0.3, metalness: 0.2 }));
@@ -379,8 +409,20 @@ export function buildWorld(scene, def, opts = {}) {
   const extMark = mk(new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); extMark.visible = false;
   const tail = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V()]), new THREE.LineBasicMaterial({ color: 0x6b4cff })); tail.visible = false; root.add(tail);
   // pools
-  const clipMat = new THREE.MeshStandardMaterial({ color: 0xa463ff, roughness: 0.35, metalness: 0.1 });
-  const clipGeo = new THREE.BoxGeometry(0.16, 0.95, 0.3);
+  // polymer locking clip (Hem-o-lok style): two toothed jaws joined by a hinge, closed with a latch at the tip
+  const clipMat = new THREE.MeshPhysicalMaterial({ color: 0x7b3fc4, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.35, sheen: 0.3, sheenColor: new THREE.Color(0xc8a8ff) });
+  const clipGeo = (() => {
+    const sh = new THREE.Shape(), w = 0.05, g = 0.035, L = 0.5;      // jaw width, gap between jaws, half length
+    sh.moveTo(-g - w, -L); sh.lineTo(-g - w, L - 0.06); sh.lineTo(-g - w + 0.02, L); sh.lineTo(g + w + 0.05, L); sh.lineTo(g + w + 0.05, L - 0.09); // latch hook
+    sh.lineTo(g + w, L - 0.09); sh.lineTo(g + w, -L + 0.05);
+    sh.absarc(0, -L + 0.05, g + w, 0, -Math.PI, true);                  // hinge
+    const hole = new THREE.Path(); hole.moveTo(-g, -L + 0.06);
+    for (let y = -L + 0.06; y < L - 0.12; y += 0.06) { hole.lineTo(-g + 0.012, y + 0.03); hole.lineTo(-g, y + 0.06); }   // teeth
+    hole.lineTo(-g, L - 0.12); hole.lineTo(g, L - 0.12); hole.lineTo(g, -L + 0.06); hole.lineTo(-g, -L + 0.06); sh.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2, curveSegments: 10 });
+    geo.translate(0, 0, -0.08); return geo;
+  })();
+  const _q = new THREE.Quaternion(), _qi = restQ.clone().invert();
   const clipPool = [];
   const bleedMat = new THREE.MeshPhysicalMaterial({ color: 0x5c0005, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02, sheen: 0.4, sheenColor: new THREE.Color(0x9a1010) });
   const bleedPool = [];
@@ -405,7 +447,16 @@ export function buildWorld(scene, def, opts = {}) {
       sp.material.rotation += u.rot * dt; sp.scale.setScalar(u.s0 + k * 2.6); sp.material.opacity = Math.min(1, u.age * 4) * (1 - k) * 0.85;
     }
   };
-  const bloodPool = mk(sphere, new THREE.MeshPhysicalMaterial({ color: 0x3a0003, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 }));
+  // irregular blood puddle: a squashed sphere with lumpy edges
+  const blobGeo = new THREE.SphereGeometry(1, 28, 14);
+  { const P = blobGeo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const a = Math.atan2(v.z, v.x);
+      const r = 1 + 0.22 * Math.sin(a * 3 + 1.3) + 0.14 * Math.sin(a * 5 + 0.4) + 0.08 * Math.sin(a * 9);
+      P.setXYZ(i, v.x * r, v.y, v.z * r); }
+    blobGeo.computeVertexNormals(); }
+  const streams = [], poolMat = new THREE.MeshPhysicalMaterial({ color: 0x3a0003, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 });
+  const rillGeo = new THREE.CylinderGeometry(1, 0.4, 1, 10), dropGeo = new THREE.SphereGeometry(0.045, 8, 6);
+  const bloodPool = mk(blobGeo, new THREE.MeshPhysicalMaterial({ color: 0x3a0003, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 }));
   bloodPool.position.fromArray(def.poolAt || [0, -1.6, -1]);
   const scopeMat = new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.5, roughness: 0.4 });
   const scope = mk(new THREE.CylinderGeometry(0.42, 0.42, 1, 18), scopeMat);
@@ -415,54 +466,89 @@ export function buildWorld(scene, def, opts = {}) {
   const cart = {}, bs = {};
   if (opts.bedside) {
     const [wx, wz, wr] = def.window;
-    const skinShape = new THREE.Shape();
-    skinShape.moveTo(-17, 22); skinShape.lineTo(17, 22); skinShape.lineTo(17, -24); skinShape.lineTo(-17, -24);
-    const hole = new THREE.Path(); hole.absarc(wx, -wz, wr, 0, Math.PI * 2, true); skinShape.holes.push(hole);
-    const skinMat = new THREE.MeshStandardMaterial({ map: tex('skin').map, normalMap: tex('skin').normalMap, roughness: 0.7 });
-    const skin = mk(new THREE.ShapeGeometry(skinShape, 48), skinMat);
+    // belly height above the skin plane: a soft dome across the abdomen, zero at the window rim
+    const bellyRaw = (x, z) => 1.6 * Math.max(0, 1 - (x / 21) ** 2) * Math.max(0, 1 - ((z + 1) / 30) ** 2);
+    const belly = (x, z) => bellyRaw(x, z) - bellyRaw(wx, wz);
+    bs.belly = belly;
+    // a hole mask (alpha) instead of a Shape hole, so the surface can be finely tessellated and curved
+    const holeMask = (W, H, x0, z0, holes) => {
+      const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#000';
+      for (const h of holes) { g.beginPath(); if (h.r) g.ellipse((h.x - x0) / W * 512, (h.z - z0) / H * 512, h.r / W * 512, h.r / H * 512, 0, 0, 7); else g.rect((h.x0 - x0) / W * 512, (h.z0 - z0) / H * 512, (h.x1 - h.x0) / W * 512, (h.z1 - h.z0) / H * 512); g.fill(); }
+      return new THREE.CanvasTexture(c);
+    };
+    const LOW = matchMedia('(pointer: coarse)').matches;
+    const skinGeo = LOW ? new THREE.PlaneGeometry(34, 46, 68, 92) : new THREE.PlaneGeometry(34, 46, 136, 184);
+    skinGeo.rotateX(-Math.PI / 2); skinGeo.translate(0, 0, 1);  // x -17..17, z -22..24
+    { const P = skinGeo.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, belly(P.getX(i), P.getZ(i))); skinGeo.computeVertexNormals(); }
+    const skinMat = new THREE.MeshPhysicalMaterial({ map: tex('skin').map, normalMap: tex('skin').normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffd8c4), sheenRoughness: 0.6,
+      alphaMap: holeMask(34, 46, -17, -22, [{ x: wx, z: wz, r: wr }]), alphaTest: 0.5 });
+    const skin = mk(skinGeo, skinMat);
     bs.skinMat = skinMat;
     // closed belly (before insufflation the internal view is hidden)
-    bs.cover = mk(new THREE.CircleGeometry(wr + 0.4, 64), skinMat);
+    bs.coverMat = skinMat.clone(); bs.coverMat.alphaMap = null; bs.coverMat.alphaTest = 0;
+    bs.cover = mk(new THREE.CircleGeometry(wr + 0.4, 64), bs.coverMat);
     bs.cover.rotation.x = -Math.PI / 2; bs.cover.position.set(wx, 9.32, wz);
     bs.marks = {};
     for (const id of ['1', '2', '3', 'cam']) {
       const pp = VA(def.ports[id]);
       const m = mk(new THREE.RingGeometry(0.7, 1.0, 32), new THREE.MeshBasicMaterial({ color: id === 'cam' ? 0x36c3ff : 0x7a2fff, transparent: true, depthTest: false }));
-      m.rotation.x = -Math.PI / 2; m.position.set(pp.x, 9.6, pp.z); m.renderOrder = 5;
+      m.rotation.x = -Math.PI / 2; m.position.set(pp.x, 9.6 + belly(pp.x, pp.z), pp.z); m.renderOrder = 5;
       const cut = mk(new THREE.PlaneGeometry(1.4, 0.18), new THREE.MeshBasicMaterial({ color: 0x6a0a0a }));
-      cut.rotation.x = -Math.PI / 2; cut.position.set(pp.x, 9.36, pp.z); cut.visible = false;
+      cut.rotation.x = -Math.PI / 2; cut.position.set(pp.x, 9.36 + belly(pp.x, pp.z), pp.z); cut.visible = false;
       const stitch = new THREE.Group();
       for (const dx of [-0.45, 0, 0.45]) { const k = mk(new THREE.BoxGeometry(0.07, 0.04, 0.5), new THREE.MeshBasicMaterial({ color: 0x1a1a40 })); k.position.set(dx, 0, 0); stitch.add(k); }
-      stitch.position.set(pp.x, 9.38, pp.z); stitch.visible = false; root.add(stitch);
+      stitch.position.set(pp.x, 9.38 + belly(pp.x, pp.z), pp.z); stitch.visible = false; root.add(stitch);
       const dress = mk(new THREE.BoxGeometry(2.2, 0.06, 1.6), new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.9 }));
-      dress.position.set(pp.x, 9.42, pp.z); dress.visible = false;
+      dress.position.set(pp.x, 9.42 + belly(pp.x, pp.z), pp.z); dress.visible = false;
       bs.marks[id] = { m, cut, stitch, dress, mat: m.material };
     }
-    skin.rotation.x = -Math.PI / 2; skin.position.y = 9.3;
-    const drape = new THREE.Shape();
-    drape.moveTo(-80, 80); drape.lineTo(80, 80); drape.lineTo(80, -80); drape.lineTo(-80, -80);
-    const dh = new THREE.Path(); dh.moveTo(-14, 19); dh.lineTo(-14, -21); dh.lineTo(14, -21); dh.lineTo(14, 19); dh.lineTo(-14, 19); drape.holes.push(dh);
-    const dr = mk(new THREE.ShapeGeometry(drape), new THREE.MeshStandardMaterial({ color: 0x2f7f8f, roughness: 0.9 }));
-    dr.rotation.x = -Math.PI / 2; dr.position.y = 9.5;
-    const rim = mk(new THREE.TorusGeometry(wr, 0.35, 10, 60), new THREE.MeshStandardMaterial({ color: 0x7a1e1e, roughness: 0.6 }));
+    skin.position.y = 9.3;
+    // drape: lies on the body, rises over the edge of the window, folds, then falls off the sides of the table
+    const drapeGeo = LOW ? new THREE.PlaneGeometry(100, 120, 90, 108) : new THREE.PlaneGeometry(100, 120, 200, 240);
+    drapeGeo.rotateX(-Math.PI / 2);
+    { const P = drapeGeo.attributes.position, n = (x, z) => Math.sin(x * 0.35 + Math.sin(z * 0.21) * 2) * Math.cos(z * 0.27 + x * 0.05);
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i);
+        const dEdge = Math.max(Math.abs(x) - 14, z - 19, -21 - z);           // distance outside the window
+        let y = belly(x, z) - 0.15 + 0.45 * Math.exp(-Math.max(0, dEdge) / 1.6) * (dEdge > -0.2 ? 1 : 0);   // rolled edge
+        y += 0.35 + 0.3 * (0.5 + 0.5 * n(x, z)) * Math.min(1, Math.max(0, dEdge) / 6);           // soft folds
+        const side = Math.abs(x) - 22; if (side > 0) y -= side * side * 0.18 + side * 0.9;  // falls off the table
+        P.setY(i, y); }
+      drapeGeo.computeVertexNormals(); }
+    const dc = document.createElement('canvas'); dc.width = dc.height = 256; const dg = dc.getContext('2d');
+    dg.fillStyle = '#3f6f97'; dg.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 256; i += 2) { dg.fillStyle = `rgba(255,255,255,${0.03 + Math.random() * 0.03})`; dg.fillRect(i, 0, 1, 256); dg.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.03})`; dg.fillRect(0, i, 256, 1); }
+    const dTex = new THREE.CanvasTexture(dc); dTex.wrapS = dTex.wrapT = THREE.RepeatWrapping; dTex.repeat.set(10, 10); dTex.colorSpace = THREE.SRGBColorSpace;
+    const dr = mk(drapeGeo, new THREE.MeshPhysicalMaterial({ map: dTex, roughness: 0.92, sheen: 0.6, sheenColor: new THREE.Color(0x9fc2e0), sheenRoughness: 0.8, side: THREE.DoubleSide,
+      alphaMap: holeMask(100, 120, -50, -60, [{ x0: -14, x1: 14, z0: -21, z1: 19 }]), alphaTest: 0.5 }));
+    dr.position.y = 9.4;
+    const rim = mk(new THREE.TorusGeometry(wr, 0.16, 10, 80), new THREE.MeshStandardMaterial({ color: 0x8c4a3c, roughness: 0.5 }));
     rim.rotation.x = Math.PI / 2; rim.position.set(wx, 9.3, wz);
-    const white = new THREE.MeshStandardMaterial({ color: 0xe8ebee, roughness: 0.45, metalness: 0.1 });
-    const grey = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.4, metalness: 0.6 });
-    const box = new THREE.BoxGeometry(1, 1, 1);
+    const white = new THREE.MeshPhysicalMaterial({ color: 0xeef0ee, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3 });
+    const grey = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.3, metalness: 0.8 });
+    const sleeve = new THREE.MeshPhysicalMaterial({ color: 0xdfe8ee, roughness: 0.15, transmission: 0.6, transparent: true, opacity: 0.55, thickness: 0.2, clearcoat: 1 });
+    const jointMat = new THREE.MeshStandardMaterial({ color: 0x2b3033, roughness: 0.45, metalness: 0.4 });
+    const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
+    const box = cyl;
     for (const id of ['1', '2', '3', 'cam']) {
       const port = VA(def.ports[id]);
       const cannula = mk(new THREE.CylinderGeometry(0.5, 0.5, 1, 16), grey);
       const carriage = mk(box, white); carriage.scale.set(1.5, 1, 1.5);
-      const link = mk(box, white); link.scale.set(1.2, 1, 1.2);
-      const label = labelSprite(id === 'cam' ? 'CAM' : id, id === 'cam' ? '#9fd8ff' : '#fff');
+      const link = mk(cyl, sleeve); link.scale.set(1.2, 1, 1.2); link.userData.noShadow = true;
+      const j0 = mk(new THREE.SphereGeometry(0.62, 24, 16), jointMat), j1 = mk(new THREE.SphereGeometry(0.5, 24, 16), jointMat);
+      const mount = mk(cyl, jointMat);
+      const ring = mk(new THREE.TorusGeometry(0.82, 0.12, 8, 32), new THREE.MeshStandardMaterial({ color: { 1: 0x3a7bd5, 2: 0xd9a21b, 3: 0x3aa36a, cam: 0xdfe3e6 }[id], roughness: 0.4 }));
+      const label = labelSprite(id === 'cam' ? '◉' : id, '#1f2a2b', 'rgba(238,240,236,.92)'); label.scale.set(1.5, 0.75, 1);
       root.add(label);
-      const boom = V(port.x * 1.25, 34, port.z * 0.5 + 10);
-      cart[id] = { port, cannula, carriage, link, label, boom };
+      // the arm rises from the cannula, outward from the window centre, toward the patient cart beside the table
+      const outw = V(port.x - wx, 0, port.z - wz); if (outw.lengthSq() < 0.01) outw.set(0, 0, 1); outw.normalize();
+      const boom = port.clone().addScaledVector(outw, 13); boom.y = 25;
+      cart[id] = { port, cannula, carriage, link, label, boom, j0, j1, ring, mount };
     }
   }
   const updateCart = s => {
     const su = s.setup || { ports: { 1: 1, 2: 1, 3: 1, cam: 1 }, insuff: 1, docked: 1, prep: 1 };
-    bs.skinMat.color.set(su.prep ? 0xc88a4a : 0xffffff);
+    bs.skinMat.color.set(su.prep ? 0xb07446 : 0xffffff); bs.coverMat.color.copy(bs.skinMat.color);
     bs.cover.visible = su.insuff < 1;
     const blink = 0.5 + 0.5 * Math.sin(performance.now() / 180);
     for (const id in cart) {
@@ -475,15 +561,18 @@ export function buildWorld(scene, def, opts = {}) {
       M.cut.visible = closing ? out && !sewn : made;
       M.stitch.visible = !!sewn && !su.dress; M.dress.visible = !!su.dress;
       C.cannula.visible = made && !out;
-      C.carriage.visible = C.link.visible = C.label.visible = !!su.docked;
+      C.carriage.visible = C.link.visible = C.label.visible = C.j0.visible = C.j1.visible = C.ring.visible = C.mount.visible = !!su.docked;
       const tip = id === 'cam' ? VA(s.cam.pos) : VA(s.arms[id].tip);
       const dir = C.port.clone().sub(tip).normalize();
-      setSeg(C.cannula, C.port.clone().addScaledVector(dir, -0.6), C.port.clone().addScaledVector(dir, 1.6));
+      setSeg(C.cannula, C.port.clone().addScaledVector(dir, -0.6), C.port.clone().addScaledVector(dir, su.docked ? 5.1 : 2.4));
       C.cannula.scale.x = C.cannula.scale.z = 0.5;
       const c0 = C.port.clone().addScaledVector(dir, 5), c1 = C.port.clone().addScaledVector(dir, 12);
       setSeg(C.carriage, c0, c1); C.carriage.scale.x = C.carriage.scale.z = 1.5;
+      setSeg(C.mount, C.port.clone().addScaledVector(dir, 4.2), C.port.clone().addScaledVector(dir, 5.2)); C.mount.scale.x = C.mount.scale.z = 1.05;
       setSeg(C.link, c1, C.boom); C.link.scale.x = C.link.scale.z = 1.2;
-      C.label.position.copy(c1).add(V(0, 2.5, 0));
+      C.j0.position.copy(c1); C.j1.position.copy(C.boom);
+      C.ring.position.copy(c0).addScaledVector(dir, 1.2); C.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      C.label.position.copy(c1).add(V(0, 1.8, 0));
       const st = id === 'cam' ? (s.cam.out ? 'out' : 'ok') : s.arms[id].status;
       C.label.material.opacity = st === 'ok' ? 1 : 0.5 + 0.5 * Math.sin(performance.now() / 150);
     }
@@ -526,6 +615,7 @@ export function buildWorld(scene, def, opts = {}) {
       const tip = VA(a.tip);
       inst.position.copy(tip);
       inst.quaternion.setFromUnitVectors(Y, VA(def.ports[id]).sub(tip).normalize());
+      if (a.roll) inst.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(Y, a.roll));
       inst.userData.setJaw(a.jaw);
       inst.userData.setEnergy(a.energy);
       if (a.energy && Math.random() < 0.6) puff(tip);
@@ -548,23 +638,48 @@ export function buildWorld(scene, def, opts = {}) {
     while (clipPool.length < s.clips.length) { clipPool.push(mk(clipGeo, clipMat)); }
     clipPool.forEach((m, i) => {
       const c = s.clips[i]; m.visible = !!c; if (!c) return;
-      const T = tubes[c.tube]; const p = T.a.clone().lerp(T.b, c.t);
-      const d = T.b.clone().sub(T.a).normalize();
+      const T = tubes[c.tube]; let p = T.a.clone().lerp(T.b, c.t);
+      let d = T.b.clone().sub(T.a).normalize();
+      // clips on the appendix base move with the appendix; after division the distal clip leaves with the specimen
+      const cutT = s.cuts ? s.cuts[c.tube] : null;
+      if (T.def.hiddenUntilCut && (cutT == null || c.t > cutT)) { _q.copy(pg.quaternion).multiply(_qi); p = p.sub(N).applyQuaternion(_q).add(pg.position); d = d.applyQuaternion(_q); }
       m.position.copy(p);
       const side = d.clone().cross(Y).normalize();
       m.quaternion.setFromUnitVectors(Y, side.lengthSq() > 0.01 ? side : X);
-      m.scale.y = (T.def.r * 2 + 0.35) / 0.95;
+      m.rotateY(Math.PI / 2);
+      const sc = (T.def.r * 2 + 0.25); m.scale.set(sc, sc, sc);
+      m.visible = !(T.def.hiddenUntilCut && cutT != null && c.t > cutT && s.specimenOut);
     });
     // bleeds
-    while (bleedPool.length < s.bleeds.length) bleedPool.push(mk(sphere, bleedMat));
+    while (bleedPool.length < s.bleeds.length) bleedPool.push(mk(blobGeo, bleedMat));
     const now = performance.now() / 1000;
     bleedPool.forEach((m, i) => {
       const b = s.bleeds[i]; m.visible = !!b; if (!b) return;
       m.position.fromArray(b.p);
       const pulse = Math.pow(Math.max(0, Math.sin(now * 7.5 + i)), 3); // arterial spurt with each heartbeat
       const k = (0.22 + b.r * 0.5) * (1 + 0.22 * pulse);
-      m.scale.set(k, k * 0.55, k);
+      m.scale.set(k * 1.9, k * 0.16, k * 1.6); m.rotation.y = i * 1.7;
     });
+    // blood runs off each bleeder under gravity and collects at the lowest point
+    const floorY = (def.poolAt || [0, -1.6, -1])[1];
+    s.bleeds.forEach((b, i) => {
+      if (!b.r) return;
+      const src = VA(b.p); let st = streams[i];
+      if (!st) { st = streams[i] = { drops: [], puddle: mk(blobGeo, poolMat), rill: mk(rillGeo, bleedMat) }; }
+      // a rivulet hanging from the bleeder, then drops that fall to the floor of the field
+      const len = Math.max(0.2, src.y - floorY);
+      st.rill.visible = true; st.rill.position.set(src.x, src.y - Math.min(len, 0.9) / 2, src.z);
+      st.rill.scale.set(0.05 + b.r * 0.08, Math.min(len, 0.9), 0.05 + b.r * 0.08);
+      if (Math.random() < b.r * 0.9 * (1 + 0.6 * Math.max(0, Math.sin(now * 7.5 + i)))) st.drops.push({ p: src.clone().add(V((Math.random() - 0.5) * 0.08, -0.4, (Math.random() - 0.5) * 0.08)), v: 0, m: null });
+      st.drops.forEach(d => {
+        if (!d.m) d.m = mk(dropGeo, bleedMat);
+        d.v += 9.8 * 0.016 * 3; d.p.y -= d.v * 0.016; d.m.position.copy(d.p); d.m.scale.set(1, 1.6 + d.v * 0.4, 1);
+        if (d.p.y <= floorY) { st.pud = (st.pud || 0) + 0.02; d.dead = true; root.remove(d.m); }
+      });
+      st.drops = st.drops.filter(d => !d.dead).slice(-30);
+      st.puddle.visible = false;
+    });
+    for (let i = s.bleeds.length; i < streams.length; i++) { const st = streams[i]; if (!st) continue; st.rill.visible = false; st.drops.forEach(d => d.m && root.remove(d.m)); st.drops = []; }
     bloodPool.visible = s.blood > 0.02;
     bloodPool.scale.set(1 + s.blood * 6, 0.12 + s.blood * 0.3, 1 + s.blood * 5);
     // mesh & tacks
@@ -572,7 +687,7 @@ export function buildWorld(scene, def, opts = {}) {
       meshObj.visible = !!s.mesh && s.mesh.in;
       if (s.mesh) {
         meshObj.position.fromArray(s.mesh.pos);
-        meshObj.lookAt(s.mesh.placed ? meshObj.position.clone().add(VA(def.defect.n)) : meshObj.position.clone().add(V(0, 1, 0.4)));
+        meshObj.lookAt(s.mesh.placed ? meshObj.position.clone().add(VA(def.defect.n)) : meshObj.position.clone().add(V(0, 1, 0)));
       }
       tackObjs.forEach((m, i) => (m.visible = !!(s.tacks && s.tacks[i])));
     }

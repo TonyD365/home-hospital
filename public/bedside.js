@@ -1,8 +1,9 @@
-// Bedside nurse (iPad lying on the patient): overhead view of the patient + robot arms, nurse actions.
+// Bedside nurse (tablet lying on the patient): overhead view of the patient + robot arms, nurse actions.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld, INSTR, INSTR_KEYS, VA } from './scene.js';
 import { PROC } from './procedures.js';
+import { createCode } from './codeblue.js';
 import { connect, goFullscreen, isFullscreen, isStandalone, onFullscreenChange, lockGestures, beep } from './common.js';
 
 const $ = id => document.getElementById(id);
@@ -10,15 +11,19 @@ lockGestures();
 
 const canvas = $('bc');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const LOW = matchMedia('(pointer: coarse)').matches;
+renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a1418);
-scene.add(new THREE.HemisphereLight(0xfff4ea, 0x302020, 0.6));
-const sun = new THREE.DirectionalLight(0xfff8f0, 2.6); sun.position.set(8, 45, 16); scene.add(sun);
-sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.radius = 5;
-Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 5, far: 90 });
+scene.add(new THREE.HemisphereLight(0xeaf2ff, 0x1a1410, 0.18));
+// two operating lights, angled from the head and from the side, with soft overlapping pools
+const orLamp = (x, y, z, k) => { const l = new THREE.SpotLight(0xfff6ea, k, 140, 0.42, 0.75, 1.2); l.position.set(x, y, z); l.target.position.set(0, 9, 0);
+  l.castShadow = true; l.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); l.shadow.bias = -0.0004; l.shadow.radius = 6; l.shadow.camera.near = 20; l.shadow.camera.far = 120; scene.add(l, l.target); return l; };
+const sun = orLamp(-22, 62, -26, 700); const fill = orLamp(30, 58, 18, 380); if (LOW) { fill.castShadow = false; }
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMappingExposure = 0.9;
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 300);
 const pip = new THREE.PerspectiveCamera(62, 4 / 3, 0.05, 200);
@@ -37,14 +42,20 @@ function onNet(m) {
     if (m.proc !== procId) setProc(m.proc);
   }
   else if (m.t === 'request') { log(`Surgeon requests ${INSTR[m.type].short} on Arm ${m.arm}`, 'warn'); selTool = m.type; renderTray(); alarm(); }
+  else if (m.t === 'code') {
+    if (document.getElementById('codeBlue')) return;
+    alarm(); log(`CODE BLUE: ${m.why}`, 'bad');
+    createCode({ cause: m.cause, robotic: m.robotic, lap: m.lap, role: 'nurse', beep, send: x => net.send(x), onEnd: r => { net.send({ t: 'codeEnd', ...r }); log(r.rosc ? 'ROSC — back to the operation' : 'Resuscitation stopped', r.rosc ? 'good' : 'bad'); } });
+  }
   else if (m.t === 'msg') { log(m.text, m.kind); if (m.kind === 'bad' || m.kind === 'warn') alarm(); }
 }
 function setProc(id) {
   procId = id; def = PROC[id];
   if (world) world.dispose();
-  world = buildWorld(scene, def, { bedside: true });
+  world = buildWorld(scene, def, { bedside: true }); window.__bs = { scene, world, camera, pip, THREE };
   const [wx, wz] = def.window;
-  camera.position.set(wx, 52, wz + 15); camera.lookAt(wx, 0, wz - 1);
+  camera.position.set(wx, 50, wz + 13); camera.lookAt(wx, 9, wz - 1);
+  sun.target.position.set(wx, 9, wz);
   scopeStage = 'in';
   log(`Procedure: ${def.name}`, 'good');
 }

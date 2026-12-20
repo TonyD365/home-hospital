@@ -1,7 +1,7 @@
 """MedSim Lab / RoboSurgeon LAN server (Python, standard library only).
 
 Serves the web pages in ./public and relays WebSocket messages between the
-surgeon console, the bedside iPad, the doctor workstation, the exam devices
+surgeon console, the bedside Tablet, the doctor workstation, the exam devices
 and the Mac trackpad helper. Hospital records are kept in a JSON file.
 """
 import asyncio, base64, hashlib, json, mimetypes, os, re, socket, struct, threading, time
@@ -12,8 +12,8 @@ PUB = os.path.join(HERE, 'public')
 MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
         '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.jpg': 'image/jpeg'}
 ROUTES = {'/': '/index.html', '/console': '/console.html', '/bedside': '/bedside.html', '/nurse': '/bedside.html',
-          '/doctor': '/doctor.html', '/device': '/device.html', '/ipad': '/index.html', '/app': '/app.html'}
-ROLES = ['bedside', 'console', 'doctor', 'device', 'trackpad', 'app']
+          '/doctor': '/doctor.html', '/device': '/device.html', '/ipad': '/index.html', '/app': '/app.html', '/open': '/open.html'}
+ROLES = ['bedside', 'console', 'doctor', 'device', 'trackpad', 'app', 'open']
 FIELDS = ['name', 'age', 'sex', 'complaint', 'vitals', 'notes', 'diagnosis', 'plan', 'status', 'scenario', 'allergies',
           'history', 'meds', 'bed', 'blood', 'weight', 'attending', 'vitalsLog', 'soap', 'exam', 'icd']
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -111,6 +111,7 @@ class HospitalServer:
             o = {'id': self.nid('O'), 'type': m.get('type'), 'part': m.get('part', ''), 'label': m.get('label') or m.get('type'),
                  'status': 'ordered', 'created': now, 'priority': 'STAT' if m.get('priority') == 'STAT' else 'Routine',
                  'indication': str(m.get('indication') or '')[:200]}
+            if m.get('drug'): o['drug'] = str(m['drug'])[:40]
             p['orders'].append(o); p['log'].append({'at': now, 'text': 'Ordered: ' + o['label']})
         elif op == 'status':
             p, o = self.find_o(m.get('oid'))
@@ -165,7 +166,7 @@ class HospitalServer:
         if t == 'hosp': self.hosp_op(m); return
         if c.role == 'trackpad':
             for o in list(self.clients):
-                if o.role == 'console': o.send(txt)
+                if o.role in ('console', 'open'): o.send(txt)
             return
         if c.role not in ('console', 'bedside'): return
         to = 'bedside' if c.role == 'console' else 'console'
@@ -287,6 +288,6 @@ if __name__ == '__main__':
     srv = HospitalServer(port)
     print('\n  RoboSurgeon running (Python)\n')
     print(f'  This computer: http://localhost:{port}/   (doctor workstation / surgeon console)')
-    for ip in lan_ips(): print(f'  iPad (same Wi-Fi): http://{ip}:{port}/   (exam devices / surgery bedside)')
+    for ip in lan_ips(): print(f'  Tablet (same Wi-Fi): http://{ip}:{port}/   (exam devices / surgery bedside)')
     print('')
     srv.run()
