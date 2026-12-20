@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bedside">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>RoboSurgeon — Bedside</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body class="bedside">
+<div id="bs">
+  <div id="bsView">
+    <canvas id="bc"></canvas>
+    <div id="bsTop">
+      <div class="chip" id="bsStep"><b>Waiting for the surgeon…</b><small>Open the console on the computer and pick a procedure.</small></div>
+      <div class="chip" id="bsVitals">HR — · BP — · EBL —</div>
+    </div>
+    <div id="pipLabel">ENDOSCOPE FEED</div>
+  </div>
+  <div id="bsPanel">
+    <div class="sec" id="setupSec" style="display:none"><h3>Pre-op setup</h3><div id="setupList"></div><div id="setupAct"></div></div>
+    <div class="sec"><h3>Surgeon requests</h3><div id="reqs"></div></div>
+    <div class="sec"><h3>Robot arms</h3><div id="armsList"></div></div>
+    <div class="sec"><h3>Instrument tray — tap one, then hold Install</h3><div id="tray"></div></div>
+    <div class="sec"><h3>Assistant</h3>
+      <div class="btns">
+        <button class="hold blue" id="bScope"><div class="fill"></div><span>Remove scope</span></button>
+        <button class="hold" id="bSuction"><div class="fill"></div><span>Suction</span></button>
+        <button class="hold green" id="bMesh" disabled><div class="fill"></div><span>Pass mesh</span></button>
+        <button class="hold green" id="bRetrieve" disabled><div class="fill"></div><span>Retrieve specimen</span></button>
+      </div>
+      <div id="lens"><div class="fogc"></div>Rub the lens with your finger to clean it</div>
+    </div>
+    <div class="sec" style="flex:1;display:flex;flex-direction:column;min-height:0"><h3>Theatre log</h3><div id="log"></div></div>
+  </div>
+</div>
+
+<div id="bsStart" class="overlay show"><div class="card">
+  <div class="brand">BED<span>SIDE</span></div>
+  <p class="lead">Lay the iPad on the patient. You are the scrub nurse at the robot: swap instruments, clean the scope, suction and retrieve the specimen.</p>
+  <p class="muted" id="pwaTip">Tip: Share → <b>Add to Home Screen</b>, then open it from the home screen. It runs full screen and swipes can't kick it out.</p>
+  <button id="go">Tap to start</button>
+</div></div>
+<div id="fsReturn"><h2>Left full screen</h2><p class="muted">Tap to go back. For no interruptions at all, use Add to Home Screen.</p><button id="fsBack">Return to full screen</button></div>
+
+<script type="module" src="bedside.js"></script>
+<script type="module" src="i18n.js?v=3"></script>
+<div id="bsHint"></div>
+</body>
+</html>

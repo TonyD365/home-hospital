@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surgeon Console — MedSim Lab</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+</head>
+<body class="console">
+<div id="viewer">
+  <canvas id="c"></canvas>
+  <div id="fogLayer"></div>
+  <div id="vignette"></div>
+  <div id="scopeOut">ENDOSCOPE NOT INSERTED<small>Waiting for the bedside nurse</small></div>
+
+  <div id="armL" class="arm"></div>
+  <div id="armR" class="arm"></div>
+  <div id="armX" class="arm mini"></div>
+  <div id="topC"><span id="clock">00:00</span><span id="camInfo"></span></div>
+  <div id="toasts"></div>
+  <div id="setupBox"></div>
+  <div id="zones"><div class="zl">LEFT HAND</div><div class="zr">RIGHT HAND</div></div>
+  <div id="tpMap"><i class="q">Q · CUT</i><i class="m">ARM 3</i><i class="e">E · COAG</i><i class="l">ARM 1</i><i class="r">ARM 2</i></div>
+  <div id="lockHint">Click the view to take control (Esc releases the mouse)</div>
+
+  <div id="side">
+    <h2 id="procTitle"></h2>
+    <ol id="steps"></ol>
+    <div id="vitals"><div>HR <b id="vHR">74</b></div><div>BP <b id="vBP">120/80</b></div><div>EBL <b id="vEBL">0</b> ml</div></div>
+    <div id="nurse"></div>
+    <div class="row"><span id="tpStatus"></span></div>
+    <div class="row"><span id="net">…</span><button id="fsBtn" class="ghost">Fullscreen (F)</button></div>
+  </div>
+
+  <div id="pedals">
+    <div class="pd" id="pSwap"><b>X</b>ARM SWAP</div>
+    <div class="pd" id="pClutch"><b>SPACE</b>CLUTCH</div>
+    <div class="pd" id="pCam"><b>C</b>CAMERA</div>
+    <div class="gap"></div>
+    <div class="pd y" id="pCut"><b>Q</b>CUT</div>
+    <div class="pd b" id="pCoag"><b>E</b>COAG</div>
+  </div>
+</div>
+
+<div id="picker" class="overlay"><div class="card"><h2 id="pickTitle"></h2><div id="pickList"></div><p class="muted">Press a number or letter · Esc to cancel. The bedside nurse swaps it on the iPad.</p></div></div>
+
+<div id="help" class="overlay"><div class="card wide">
+  <h2>Surgeon console controls</h2>
+  <div class="grid2">
+    <div><h3>Hand controllers (mouse)</h3>
+      <p><kbd>Move</kbd> instrument tip · <kbd>Scroll</kbd> push in / pull back</p>
+      <p><kbd>Left click</kbd> close jaws (grasp, clip, cut)</p>
+      <p><kbd>Right click</kbd> lock / unlock grip</p>
+      <p><kbd>Tab</kbd> switch between left and right hand</p>
+      <p><kbd>X</kbd> left hand swaps between Arm 1 and Arm 3</p></div>
+    <div><h3>Foot pedals (keyboard)</h3>
+      <p><kbd>Space</kbd> hold: clutch (reposition hand, instrument stays)</p>
+      <p><kbd>C</kbd> hold: camera — move mouse to aim, scroll to zoom</p>
+      <p><kbd>Q</kbd> yellow pedal: monopolar CUT</p>
+      <p><kbd>E</kbd> blue pedal: COAG (bipolar or monopolar)</p>
+      <p><kbd>R</kbd> request an instrument change from the nurse</p>
+      <p><kbd>H</kbd> this help · <kbd>F</kbd> fullscreen</p></div>
+  </div>
+  <p class="muted">Energy only fires on the instrument in your active hand. Keep energy away from the danger structures (bile duct, big vessels, vas deferens).</p>
+</div></div>
+
+<div id="start" class="overlay show"><div class="card wide">
+  <div class="brand">Surgeon console <span>· select a case</span></div>
+  <p class="lead">A second player is the scrub nurse, using the iPad laid on the patient: docking, instrument exchanges, scope cleaning, suction and specimen retrieval.</p>
+  <p class="muted">iPad (same Wi-Fi): open <span id="ipadUrl">…</span> in Safari. No iPad? An auto-nurse fills in.</p>
+  <div class="opts"><label><input type="checkbox" id="optBeginner" checked> Beginner mode — highlight what to work on</label>
+    <label><input type="checkbox" id="optPro"> PRO mode — real damage: pushing too hard tears tissue, pulling too hard rips it, stray energy burns, and you sew every stitch by hand (needle in, needle out, catch it, pass it back, wrap the knot)</label>
+    <label>Controls <select id="optCtrl"><option value="trackpad">Mac trackpad: left half of the pad = left hand, right half = Arm 2 (both at once)</option><option value="split">Trackpad split: left half = left hand, right half = right hand</option><option value="classic">Classic: mouse + Tab to switch hands</option></select></label></div>
+  <div id="bookings" class="bookings"></div>
+  <div id="procs"></div>
+  <p class="muted">Press <kbd>H</kbd> during the operation for controls.</p>
+</div></div>
+
+<div id="end" class="overlay"><div class="card"><h2 id="endTitle"></h2><div id="endBody"></div><button id="again">Back to procedures</button></div></div>
+
+<script type="module" src="console.js"></script>
+<script type="module" src="i18n.js?v=3"></script>
+</body>
+</html>

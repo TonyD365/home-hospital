@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doctor Workstation — MedSim Lab</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="hosp.css">
+</head>
+<body class="hosp doctor">
+<header class="topbar">
+  <div class="logo"><b>MedSim Lab</b> <span>Doctor Workstation</span></div>
+  <div class="tb-right"><span id="clockD"></span><span id="netD" class="netdot"></span><a class="ghost" href="/console">Surgeon console</a><button class="ghost" id="fsD">Fullscreen</button></div>
+</header>
+<div class="dw">
+  <aside class="plist">
+    <button class="primary wide" id="newP">+ New patient</button>
+    <input id="search" placeholder="Search patients…">
+    <div id="plist"></div>
+  </aside>
+  <main id="chart" class="allow-scroll"><div class="empty">Select a patient or register a new one.</div></main>
+</div>
+
+<div id="mNew" class="overlay"><div class="card">
+  <h2>Register patient</h2>
+  <label>Name<input id="nName" placeholder="e.g. Lily Chen"></label>
+  <div class="two"><label>Age<input id="nAge" type="number" min="0" max="120"></label>
+  <label>Sex<select id="nSex"><option>F</option><option>M</option><option>X</option></select></label></div>
+  <label>Hidden case (what the patient really has)<select id="nCase"></select></label>
+  <label>Chief complaint<textarea id="nComp" rows="2" placeholder="Leave empty to use the case's symptoms"></textarea></label>
+  <p class="muted">The case drives what the X-ray and blood results show. The doctor can keep it secret and diagnose from the results.</p>
+  <div class="btnrow"><button class="ghost" data-close>Cancel</button><button class="primary" id="nSave">Register</button></div>
+</div></div>
+
+<div id="mView" class="overlay"><div class="card viewer">
+  <div class="vhead"><h2 id="vTitle"></h2><button class="ghost" data-close>Close</button></div>
+  <div id="vBody"></div>
+</div></div>
+
+<script type="module" src="doctor.js"></script>
+<script type="module" src="i18n.js?v=3"></script>
+</body>
+</html>

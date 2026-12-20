@@ -1,6 +1,6 @@
-# Home Hospital
+# MedSim Lab
 
-A role-play hospital for two or more players at home. One computer runs the app; iPads on the same Wi-Fi become bedside and exam devices.
+Hospital equipment simulator for role-play at home: a surgical robot console, bedside and exam devices on the iPad, and a doctor workstation. One computer runs the app; iPads on the same Wi-Fi become the devices.
 
 - **Surgeon console** (computer): drive a four-arm surgical robot through laparoscopic and cardiac cases — appendectomy, hernia repair, cholecystectomy, Meckel's diverticulum, ovarian cyst, partial nephrectomy, ASD closure, mitral repair. Beginner highlights or a pro mode with tissue damage and hand-thrown sutures.
 - **Bedside** (iPad laid on the patient): the scrub nurse preps the skin, makes the incisions, docks the robot, swaps instruments, cleans the scope, suctions and closes up.
@@ -22,7 +22,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python desktop.py
 ```
 
-Build: `pyinstaller HomeHospital.spec`. On macOS first build the trackpad helper with `swiftc -O trackpad/main.swift -o trackpad/robosurgeon-trackpad`.
+Build: `pyinstaller MedSimLab.spec`. On macOS first build the trackpad helper with `swiftc -O trackpad/main.swift -o trackpad/robosurgeon-trackpad`.
 
 This is a game. It is not medical training software.
 

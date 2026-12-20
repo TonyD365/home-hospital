@@ -1,0 +1,56 @@
+name: build
+on:
+  push: { branches: [main], tags: ['v*'] }
+  pull_request:
+permissions: { contents: write }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Syntax check
+        run: |
+          for f in public/*.js; do node --check "$f"; done
+          python -m py_compile server.py desktop.py
+      - name: Server smoke test
+        run: |
+          python -c "import server,threading,time,urllib.request,tempfile; s=server.HospitalServer(3999,tempfile.mkdtemp()); s.start_thread(); time.sleep(1); [urllib.request.urlopen('http://127.0.0.1:3999'+p).read() for p in ['/','/app','/console','/doctor','/bedside','/device']]; print('ok')"
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macOS }
+          - { os: windows-latest, name: Windows }
+          - { os: ubuntu-22.04, name: Linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Linux GUI deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgirepository1.0-dev libcairo2-dev gir1.2-webkit2-4.1 python3-gi && pip install pygobject==3.48.2
+      - name: Trackpad helper (macOS)
+        if: runner.os == 'macOS'
+        run: swiftc -O trackpad/main.swift -o trackpad/robosurgeon-trackpad
+      - run: pip install -r requirements.txt
+      - run: pyinstaller --noconfirm MedSimLab.spec
+      - name: Package
+        shell: bash
+        run: |
+          cd dist
+          if [ "$RUNNER_OS" = macOS ]; then ditto -c -k --keepParent "MedSim Lab.app" ../MedSimLab-macOS.zip
+          elif [ "$RUNNER_OS" = Windows ]; then 7z a ../MedSimLab-Windows.zip "MedSim Lab"
+          else tar czf ../MedSimLab-Linux.tar.gz "MedSim Lab"; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: 'MedSimLab-${{ matrix.name }}', path: 'MedSimLab-*' }
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with: { files: 'MedSimLab-*' }
