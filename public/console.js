@@ -92,7 +92,7 @@ let HOSP = null, booking = null;
 function onNet(m) {
   if (m.t === 'peers') { peers = m; return; }
   if (m.t === 'hosp') { HOSP = m.hosp; renderBookings(); return; }
-  if (m.t === 'tp') { onTrackpad(m.f); return; }
+  if (m.t === 'tp') { if (m.src === 'win') winSeen = true; onTrackpad(m.f); if (m.src === 'win') winClick(m.btn); return; }
   if (!G) return;
   const a = arms[m.arm];
   if (m.t === 'setup') { setupAct(m); return; }
@@ -488,7 +488,7 @@ function onTrackpad(list) {
   const now = new Map();
   for (const [id, x, y, sz] of list) {
     const old = tpF.get(id);
-    now.set(id, { x, y, size: sz, hand: old ? old.hand : tpZone(x, y), dx: old ? x - old.x : 0, dy: old ? y - old.y : 0 });
+    now.set(id, { x, y, size: sz, hand: old ? old.hand : tpZone(x, y), dx: old ? x - old.x : 0, dy: old ? y - old.y : 0, born: old ? old.born : performance.now(), mv: (old ? old.mv * 0.8 : 0) + (old ? Math.hypot(x - old.x, y - old.y) : 0) });
   }
   // per-finger press: a finger pushing harder (contact grows well above its resting size) squeezes
   // the instrument of the zone it is in; several fingers can press at once.
@@ -501,7 +501,7 @@ function onTrackpad(list) {
     f.hist = (old && old.hist || []).filter(h => tn - h.t < 300); f.hist.push({ t: tn, s: f.size });
     // pad already clicked down by one hand: another finger pushing in now counts as its own press
     if (!f.down && forceSeen && forceStep && f.hist.length > 2 && 'LRM'.includes(f.hand) && f.size - Math.min(...f.hist.map(h => h.s)) > 0.3) { f.down = true; tpPress(f.hand); }
-    else if (!f.down && !forceSeen && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
+    else if (!f.down && !forceSeen && !winSeen && f.size > Math.max(f.base * 1.7, f.base + 0.35)) { f.down = true; tpPress(f.hand); }
     else if (f.down && f.size < f.base * 1.3) f.down = false;
   }
   tpF.clear(); for (const [k, v] of now) tpF.set(k, v);
@@ -531,6 +531,26 @@ let tpLastPress = 0;
 // Force Touch: the web view reports the real force of the trackpad (one value for the whole pad).
 // When it crosses the click level, the fingers whose contact grew the most are the ones pressing.
 let forceSeen = false, force = 0, forceStep = 0;
+// Windows touchpads have no force sensor, only the click of the pad. When it clicks, decide which finger
+// pushed it: the one whose contact grew (if the pad reports contact size), else the one that landed or
+// moved most just now (a pushing finger rolls a little), else the only finger in an arm zone.
+let winBtn = 0, winSeen = false;
+function winClick(btn) {
+  if (btn === winBtn) return; winBtn = btn;
+  if (ctrl !== 'trackpad' || !playing()) return;
+  if (!btn) { for (const f of tpF.values()) f.down = false; return; }
+  const arm = [...tpF.values()].filter(f => 'LRM'.includes(f.hand) && !f.down);
+  if (!arm.length) return;
+  let pick = pressingFingers();
+  const grew = pick.length && (pick[0].size - Math.min(...(pick[0].hist || [{ s: pick[0].size }]).map(h => h.s))) > 0.15;
+  if (!grew) {
+    const t = performance.now(), score = f => (t - f.born < 400 ? 2 : 0) + (f.mv || 0) * 40;
+    const L = arm.map(f => ({ f, k: score(f) })).sort((a, b) => b.k - a.k);
+    // both hands pushing together both move; a resting finger scores near zero and is left out
+    pick = L.filter((x, i) => i === 0 || x.k > Math.max(0.12, L[0].k * 0.6)).map(x => x.f);
+  }
+  for (const f of pick) { f.down = true; tpPress(f.hand); }
+}
 function pressingFingers() {
   const grow = f => f.size - Math.min(...(f.hist || [{ s: f.size }]).map(h => h.s));
   const L = [...tpF.values()].filter(f => 'LRM'.includes(f.hand) && !f.down).map(f => ({ f, k: grow(f) })).sort((a, b) => b.k - a.k);
@@ -574,7 +594,7 @@ function zoneHand(e) {
 }
 // In the desktop app the web view has no Pointer Lock API: hide the cursor natively and
 // warp it back to the centre of the window, reading movement from screen coordinates.
-const NAT = () => window.pywebview && window.pywebview.api && window.pywebview.api.warp;
+const NAT = () => window.pywebview && window.pywebview.api && window.pywebview.api.warp && /Mac/.test(navigator.platform);
 let natLock = false, natLast = null;
 function lockPointer() {
   if (NAT()) { if (!natLock) { natLock = true; natLast = null; window.pywebview.api.cursor(true); canvas.style.cursor = 'none'; } return; }
@@ -939,7 +959,7 @@ function hud() {
   $('nurse').className = peers.bedside ? 'ok' : 'warn';
   $('camInfo').classList.toggle('contact', G.time - (G.contact || -9) < 0.3);
   $('camInfo').textContent = G.time - (G.contact || -9) < 0.3 ? 'TISSUE CONTACT' : keys.KeyC ? 'CAMERA CONTROL' : keys.Space ? 'CLUTCH' : 'SCOPE 30° · MOTION SCALING 3:1';
-  $('tpStatus').textContent = performance.now() - tpSeen < 2000 ? 'TRACKPAD HELPER ✓' : (ctrl === 'trackpad' ? 'TRACKPAD HELPER NOT RUNNING' : '');
+  $('tpStatus').textContent = performance.now() - tpSeen < 2000 ? (winSeen ? 'TOUCHPAD ✓' : 'TRACKPAD HELPER ✓') : (ctrl === 'trackpad' ? (/Win/.test(navigator.platform) ? (winSeen ? 'TOUCHPAD ✓' : 'TOUCH THE TOUCHPAD TO CHECK IT') : 'TRACKPAD HELPER NOT RUNNING') : '');
   $('lockHint').classList.toggle('show', ctrl === 'classic' && G.phase === 'surgery' && G.started && !G.over && !isLocked() && !picker);
   $('zones').classList.toggle('show', ctrl !== 'classic' && G.started && !G.over && G.phase === 'surgery');
   $('zones').dataset.hand = hand;
@@ -994,6 +1014,7 @@ function finish(ok, why) {
 // ---------------- menus ----------------
 setInterval(() => { const sel = $('optCtrl'); if (sel && !sel.dataset.touched && performance.now() - tpSeen < 2000) sel.value = 'trackpad'; }, 1000);
 function menu() {
+  if (/Win/.test(navigator.platform) && $('winTip')) $('winTip').hidden = false;
   $('optCtrl').onchange = () => ($('optCtrl').dataset.touched = 1);
   const LV = [...new Set(PROCEDURES.map(p => p.level))];
   $('procs').innerHTML = LV.map(l => `<section class="plevel"><h3 class="plh">${l}</h3><div class="plist2">${PROCEDURES.filter(p => p.level === l).map(p => `<button class="proc" data-id="${p.id}"><span class="pn"><b>${p.name}</b><small>${p.sub}</small></span><span class="pb">${p.blurb}</span></button>`).join('')}</div></section>`).join('');

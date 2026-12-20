@@ -105,7 +105,7 @@ class DesktopApp:
         self.port = int(os.environ.get('HH_PORT') or free_port())
         self.srv = server.HospitalServer(self.port, data_dir(), log=lambda *a: None)
         self.srv.start_thread()
-        self.tp = None
+        self.tp = None; self.wtp = None
         self.api = Api(self)
         atexit.register(self.shutdown)
         for sig in (signal.SIGTERM, signal.SIGINT):
@@ -124,12 +124,21 @@ class DesktopApp:
         return p if platform.system() == 'Darwin' and os.path.exists(p) else None
 
     def start_helper(self):
+        if platform.system() == 'Windows':
+            # Precision Touchpad: read every finger in-process through Raw Input
+            try:
+                import wintrackpad
+                self.wtp = wintrackpad.WinTrackpad(self.srv.inject_trackpad); self.wtp.start()
+            except Exception: self.wtp = None
+            return
         p = self.helper_path()
         if p and not self.helper_running():
             try: self.tp = subprocess.Popen([p, str(self.port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError: self.tp = None
 
-    def helper_running(self): return bool(self.tp and self.tp.poll() is None)
+    def helper_running(self):
+        if getattr(self, 'wtp', None): return self.wtp.ok
+        return bool(self.tp and self.tp.poll() is None)
 
     def shutdown(self):
         if self.helper_running(): self.tp.terminate()

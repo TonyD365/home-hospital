@@ -86,7 +86,7 @@ const ZH = {
   '(auto nurse)': '（自动护士）',
   '(nurse on the tablet)': '（平板护士）',
   'Click the view to take control (Esc releases the mouse)': '点击画面开始控制（Esc 松开鼠标）',
-  'Mac trackpad: bottom-left Arm 1, bottom-right Arm 2, top-middle Arm 3, top corners Q / E pedals (all at once)': 'Mac 触控板：左下 1 号臂，右下 2 号臂，上中 3 号臂，左上右上是 Q / E 踏板（可以同时）',
+  'Trackpad zones: bottom-left Arm 1, bottom-right Arm 2, top-middle Arm 3, top corners Q / E pedals (all at once)': '触控板分区：左下 1 号臂，右下 2 号臂，上中 3 号臂，左上右上是 Q / E 踏板（可以同时）',
   'TRACKPAD HELPER ✓': '触控板助手已连接 ✓', 'TRACKPAD HELPER NOT RUNNING': '触控板助手没运行',
   'IN REACH — CLICK TO GRAB': '可以抓了，点一下夹住', 'HOLDING': '正在夹住', 'GRIP LOCK': '夹紧',
   'Lift the appendix tip first to expose the mesoappendix': '先把阑尾尖提起来，露出系膜',
@@ -1318,6 +1318,9 @@ const ZH = {
   'The robot is still docked over the patient: undock before compressions': '机器人还对接在病人身上：先撤机再按压',
   'Undocking before releasing the gas: deflate first, the ports are still under pressure': '没放气就撤机：先放气，套管里还有压力',
   'Instruments must come straight out before the cart moves — moving it would tear the abdominal wall': '推车前必须先把器械直线拔出——否则会撕裂腹壁',
+  'Windows: turn off three- and four-finger touchpad gestures (Settings → Bluetooth & devices → Touchpad), or they switch windows in the middle of the operation.': 'Windows：请关掉触控板的三指、四指手势（设置 → 蓝牙和其他设备 → 触控板），否则手术中会被切换窗口。',
+  'TOUCHPAD ✓': '触控板已连接 ✓',
+  'TOUCH THE TOUCHPAD TO CHECK IT': '摸一下触控板检查连接（需要精确式触控板）',
   // bedside
   'Surgeon requests': '医生的要求', 'Robot arms': '机械臂', 'Instrument tray — tap one, then hold Install': '器械盘：先点选，再按住插入', 'Assistant': '助手操作', 'Theatre log': '手术室记录',
   'No requests from the surgeon': '医生暂时没有要求', 'Remove scope': '取出镜头', 'Insert scope': '插入镜头', 'Suction': '吸引', 'Pass mesh': '递补片', 'Retrieve specimen': '取出标本',
