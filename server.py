@@ -138,6 +138,15 @@ class HospitalServer:
             return
         self.save(); self.broadcast_hosp()
 
+    def inject_trackpad(self, msg):
+        """Touchpad frames read inside the app (Windows): pass them on like the Mac helper's."""
+        if not self.loop: return
+        txt = json.dumps(msg, separators=(',', ':'))
+        def go():
+            for o in list(self.clients):
+                if o.role in ('console', 'open'): o.send(txt)
+        self.loop.call_soon_threadsafe(go)
+
     def broadcast_hosp(self):
         msg = json.dumps({'t': 'hosp', 'hosp': self.hosp}, ensure_ascii=False)
         for c in list(self.clients):
